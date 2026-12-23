@@ -92,10 +92,20 @@ async function main(){
     assert.ok(size===13||size*em<=available);
     assert.ok(size===18||(size+1)*em>available);
   }
+  for(let n=14;n<=22;n++){
+    assert.equal(ui.run('headingSize('+n+'*16,size=>16*size,20,16)'),Math.max(16,Math.min(20,n)));
+  }
   const sample=await boot();
   sample.search('千葉県船橋市');
   const editions=sample.results.all('div').filter(el=>el.className==='edition');
   assert.equal(editions.length,8);
+  const band=sample.results.all('article')[0];
+  assert.equal(band.className,'band tabular');
+  const child=(node,name)=>node.children.find(e=>e.className===name);
+  const info=child(band,'information');
+  assert.deepEqual(child(info,'editions').children,editions);
+  assert.equal(child(child(band,'schedule'),'grid').children.length,3);
+  assert.ok(child(band,'small noRates'));
   const areas=sample.results.all('details').find(el=>el.className==='phoneText areas');
   assert.equal(areas.all('summary')[0].textContent,'配布地域を見る');
   for(const edition of editions){
@@ -104,6 +114,16 @@ async function main(){
     assert.equal(short['aria-label'],full.textContent);
     assert.ok(areas.all('p').some(p=>p.textContent.startsWith(short.textContent+'　')));
     assert.equal(edition.all('input')[0]['aria-label'],full.textContent+' まとめに追加');
+  }
+  sample.search('ちいき新聞');
+  assert.ok(sample.results.all('div').some(e=>e.className==='editions many'&&e.children.length>8));
+  sample.search('くれよん');
+  assert.equal(sample.results.all('article').length,4);
+  for(const card of sample.results.all('article')){
+    assert.equal(card.className,'band');
+    assert.ok(child(card,'rates'));
+    assert.equal(child(card,'lists').all('details').length,2);
+    assert.ok(child(card,'information')&&child(card,'schedule'));
   }
   for(const q of ['一宮市','大垣市','一宮市'])ui.search(q);
   const history=()=>JSON.parse(saved.recentMedia);
@@ -130,6 +150,8 @@ async function main(){
   assert.equal(saved.recentMedia,before);
   button(ui.bar,'まとめを見る').onclick();
   assert.equal(ui.bundle.all('article').length,3);
+  assert.deepEqual(child(ui.bundle,'summaryCards').children,ui.bundle.all('article'));
+  assert.ok(child(child(ui.bundle,'price-size'),'preview'));
   assert.equal(ui.bundle.all('h2')[0].textContent,'まとめ　4誌');
   assert.ok(ui.bundle.all('h2')[0].focused);
   assert.doesNotMatch(ui.bundle.innerText,/円/);

@@ -222,6 +222,192 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   .price-size h4{font:700 12px/1.4 Arial,sans-serif;letter-spacing:-.03em}
   .intro button{padding-inline:5px}
 }
+/* PC専用。端末枠の切替ボタンは #frame の外にある。 */
+@media(min-width:800px){
+  body:not(.phone) #mode{right:24px;top:14px}
+  body:not(.phone) #mode button{height:36px;min-height:36px}
+}
+@container(width > 600px){
+  .wrap,main{width:calc(100% - 48px)}
+  body:not(.phone) header{padding:6px 0}
+  .wrap{display:grid;grid-template-columns:max-content minmax(0,1fr) 218px;column-gap:16px}
+  h1,.lead{grid-column:1;white-space:nowrap;margin:0;letter-spacing:0}
+  h1{font-size:24px}
+  h1 wbr{display:none}
+  .lead{font-size:13px}
+  form{grid-area:1/2/3/3;align-self:center;height:44px;padding:3px}
+  input{font-size:16px;height:34px;padding:0 8px}
+  button,summary,.check{min-height:32px;font-size:13px;line-height:1.3;white-space:nowrap}
+  button{padding:0 9px}
+  form button{height:34px;padding:0 18px;font-size:15px}
+  .tools,#recent{display:flex;align-items:center;gap:10px;min-width:0;white-space:nowrap}
+  .tools{grid-column:1/-1;margin-top:4px;height:34px}
+  header .choices,#recent .choices{margin:0;padding:0;flex-wrap:nowrap;gap:6px}
+  header .choices button{height:32px;font-size:13px;padding:0 8px}
+  #recent h2{font-size:13px;padding:0}
+  #recent .choices{overflow-x:auto;scrollbar-width:none}
+  #recent .choices::-webkit-scrollbar{display:none}
+  #recent button{flex:none}
+  #recent button:focus-visible{outline-offset:-3px}
+  #version{margin-left:auto;font-size:12px}
+  @container(width >= 800px){
+    #version .wideText{display:inline!important}
+    #version .phoneText{display:none}
+  }
+  main{padding:0 0 12px;font-size:13px;line-height:1.4}
+  h2{font-size:17px;margin:0;padding:6px 0}
+  p,small,.small{font-size:12px;margin:0}
+  .wideText{display:none!important}
+  .phoneText{display:revert}
+  .distribution .wideText,.frequency .wideText,.intro button .wideText,.intro .check .wideText,#bundle>button .wideText{display:inline!important}
+  .distribution .phoneText,.frequency .phoneText,.intro button .phoneText,.intro .check .phoneText,#bundle>button .phoneText{display:none}
+  article{margin:0;border-width:1px;padding:12px 0 0}
+  .band+.band{margin-top:12px}
+  .band{position:relative;display:grid;align-items:start;column-gap:10px;grid-template-columns:260px minmax(0,1fr) 280px;grid-template-rows:max-content 1fr}
+  .band>*{min-width:0}
+  .information{grid-area:1/1/3/2}
+  .schedule{grid-area:1/2/3/3}
+  .rates,.noRates{grid-area:1/3}
+  .fallback,.lists{grid-column:1/-1}
+  .fallback{order:1}
+  .fallback:empty{display:none}
+  .intro{display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:2px 8px}
+  .intro .line,.intro p{display:contents}
+  h3{min-width:0;font-size:var(--name,18px);line-height:1.3}
+  .intro h3{grid-area:1/1/2/-1;margin-right:44px;font-size:var(--name,20px)}
+  .tag{margin:0;padding:2px 6px;font-size:13px;white-space:nowrap}
+  .intro .tag{grid-area:1/2;justify-self:end}
+  .stats,.distribution,[role=status]{grid-column:1/-1}
+  .stats{grid-row:2;font-size:14px;min-width:0;white-space:nowrap}
+  .overflow .frequency{display:none}
+  .overflow .moved{display:inline}
+  .distribution{grid-row:3;font-size:13px}
+  .intro button,.intro .check{grid-row:4;height:32px}
+  .check{gap:4px}
+  .check input{width:18px;height:18px;margin:0;padding:0}
+  .editions.many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+  .edition{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 4px;padding:0;border:0;min-height:28px}
+  .edition b{min-width:0;font-size:var(--name,13px);font-feature-settings:"palt"}
+  .edition>span{font-size:12px;white-space:nowrap}
+  .edition.long{grid-column:1/-1}
+  .edition .check{grid-column:3;font-size:12px;min-height:32px;margin-block:-2px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(max(200px, (100% - 12px)/3),1fr));gap:6px;margin:0;align-items:start}
+  .grid:has(.weekly){grid-template-columns:repeat(auto-fit,minmax(264px,1fr))}
+  .grid:has(.weekly .columns b:nth-child(5)){grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+  .schedule p{margin-top:3px}
+  .row .warn{display:none}
+  .schedule .desktopReview{display:block}
+  .month{border-radius:8px}
+  .month h4{height:26px;font-size:14px;line-height:26px;padding:0 9px}
+  .row{padding:0;border:0}
+  .date{display:grid;grid-template-columns:minmax(52px,30%) minmax(max-content,1fr) auto;align-items:center;white-space:nowrap;gap:0;padding:0 5px;height:30px;margin:0;border-top:1px solid var(--line)}
+  .date small{font-size:13px}
+  .value{font-size:16px;font-weight:900;color:var(--accent)}
+  .near{font-size:12px;padding:1px 5px}
+  .warn,.review{font-size:12px;padding:4px 8px;margin:0}
+  .weekly:has(.columns b:nth-child(5)){--columns:5}
+  .weekly .row,.columns{display:grid;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));text-align:center;font-size:12.5px;font-weight:700;line-height:29px;white-space:nowrap}
+  .weekly .row>*,.columns b{height:30px;border-bottom:1px solid var(--line)}
+  .weekly .date{display:block;border-top:0;border-left:1px solid var(--line);padding:0}
+  .weekly .date .value{font:inherit;color:inherit}
+  .weekly .date>:not(.value){display:none}
+  .weekly .soon{background:#E4506A;color:#21090e}
+  .stats,.date,.edition,.compact{font-variant-numeric:tabular-nums}
+  .date .value,.columns b,.weekly .row>span,.edition b.phoneText{display:block;min-width:0;white-space:nowrap}
+  .weekly .columns b,.weekly .row>span,.weekly .value{padding-inline:4px;text-align:center}
+  .rates{gap:6px;align-items:start;flex-wrap:wrap}
+  .rates label{flex:1 0 130px;min-width:0}
+  .rates [aria-live]{flex:1 0 280px;max-width:100%}
+  .rates [aria-live]:empty{display:none}
+  .rates> b{display:none}
+  .rates select,#bundle select{display:block;width:100%;max-width:none;margin:0;min-height:36px;height:36px;padding:0 5px;font-size:14px}
+  .rates>label{display:block;margin-bottom:4px}
+  .price-size h4{margin:2px 0 0;font-size:13px}
+  .price-size h4 small{display:inline-block}
+  .price-size dl{margin:0;max-width:none;grid-auto-rows:24px;gap:0 4px;align-items:center;font-size:13px}
+  summary{padding:0;line-height:32px}
+  /* 見出しだけを料金の直下に置き、展開した表は通常の全幅行に残す。 */
+  .band:has(.lists){grid-template-rows:max-content minmax(64px,1fr)}
+  .lists summary{position:absolute;grid-area:2/3;top:0;left:0;width:100%}
+  .lists details+details summary{top:32px}
+  .lists details[open]>div{padding-top:6px}
+  td,th{height:32px;padding:0}
+  .scroll table{min-width:552px}
+  #bundle{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:10px;padding-top:8px}
+  #bundle>.price-size{display:contents}
+  #bundle label{min-width:0;max-width:360px}
+  .preview,.summaryCards{grid-column:1/-1}
+  .preview{max-width:560px}
+  .preview:empty{display:none}
+  .summaryCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:16px;align-items:start}
+  .compact{font-size:13px;margin:4px 0}
+  #bundle article{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center}
+  #bundle article>*{grid-column:1/-1;min-width:0}
+  #bundle .line{margin:0;gap:6px}
+  #bundle .line.heading{margin:0;gap:6px}
+  #bundle .heading h3{flex:1}
+  #bundle .line:not(.heading,.single){margin-top:6px}
+  #bundle .line:not(.heading) b{flex:1}
+  #bundle article:has(.single) .heading{grid-area:1/1}
+  #bundle .single{grid-area:1/2}
+  #bundle .region{font-size:13px}
+  #bundle h4{margin:4px 0 0}
+  #bundle article{padding:10px;border:1px solid var(--line);border-radius:8px;min-width:0}
+  #bar{height:48px;left:24px;right:24px;padding:0;flex-wrap:nowrap;font-size:14px}
+  #bar button{height:34px;padding:0 10px}
+  body.selected #page{padding-bottom:48px}
+}
+@container(width >= 1100px){
+  #results:has(.long) .band{grid-template-columns:340px minmax(0,1fr) 280px}
+  #results:has(.many) .band{grid-template-columns:520px minmax(0,1fr) 280px}
+}
+@container(600px < width < 1100px){
+  .wrap{grid-template-columns:minmax(0,1fr)}
+  form{grid-area:auto;margin-top:4px}
+  .band,.band:has(.lists){grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;row-gap:6px}
+  .information,.schedule,.rates,.noRates{grid-area:auto}
+  .intro{grid-template-columns:minmax(0,1fr) 40px max-content max-content}
+  .intro h3{grid-area:1/1;margin:0}
+  .intro .tag{grid-area:1/2}
+  .stats{grid-area:2/1/3/-1}
+  .distribution{grid-area:3/1/4/-1}
+  .intro button,.intro .check{grid-row:1}
+  .intro button{grid-column:3}
+  .intro .check{grid-column:4}
+  .editions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+  .band>.rates,.band>.noRates{grid-area:3/1/4/-1;margin-top:4px}
+  .band>.rates{display:flex}
+  .band .rates .price-size{display:contents}
+  .band .lists{position:relative;padding-top:32px}
+  .band .lists summary{grid-area:auto;width:50%}
+  .band .lists details+details summary{top:0;left:50%}
+}
+@container(600px < width < 800px){
+  h1{font-size:21px}
+  .tools,#recent,header .choices{gap:4px}
+  header .choices button{font-size:12px;padding:0 3px}
+  #version{letter-spacing:-.04em}
+}
+@container(1100px <= width < 1660px){
+  #results:has(.many) .band{grid-template-columns:520px minmax(0,1fr);grid-template-rows:auto auto}
+  #results:has(.many) .band>.rates,#results:has(.many) .band>.noRates{grid-area:3/1/4/-1;margin-top:4px}
+  #results:has(.many) .band>.rates{display:flex}
+  #results:has(.many) .band .rates .price-size{display:contents}
+  #results:has(.many) .band .lists{position:relative;padding-top:32px}
+  #results:has(.many) .band .lists summary{grid-area:auto;width:50%}
+  #results:has(.many) .band .lists details+details summary{top:0;left:50%}
+}
+@container(1100px <= width < 1400px){
+  #results:has(.tabular) .band{grid-template-columns:260px minmax(0,1fr);grid-template-rows:auto auto}
+  #results:has(.long) .band{grid-template-columns:340px minmax(0,1fr)}
+  #results:has(.many) .band{grid-template-columns:520px minmax(0,1fr)}
+  #results:has(.tabular) .band>.rates,#results:has(.tabular) .band>.noRates{grid-area:3/1/4/-1;margin-top:4px}
+  #results:has(.tabular) .band>.rates{display:flex}
+  #results:has(.tabular) .band .rates .price-size{display:contents}
+  #results:has(.tabular) .band .lists{position:relative;padding-top:32px}
+  #results:has(.tabular) .band .lists summary{grid-area:auto;width:50%}
+  #results:has(.tabular) .band .lists details+details summary{top:0;left:50%}
+}
 </style>
 <script src="search.js"></script>
 <script src="export.js"></script>
@@ -236,9 +422,9 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 <h1>全国の<wbr>ハッピーメディアを<wbr>検索する</h1>
 <p class="lead">住所から該当情報誌、発行スケジュール、料金が調べられます</p>
 <form><input id="q" type="search" aria-label="住所または媒体名" placeholder="住所または媒体名" autocomplete="off"><button>調べる</button></form>
-<div class="choices" id="examples"></div>
+<div class="tools"><div class="choices" id="examples"></div>
 <section id="recent" hidden></section>
-<small id="version"></small>
+<small id="version"></small></div>
 </div></header>
 <main aria-live="polite" id="results">データを読み込んでいます。</main>
 <main id="bundle" hidden></main>
@@ -298,28 +484,10 @@ $('mobile').onclick=()=>displayMode(true);
 wide?.addEventListener('change',()=>displayMode(mobile));
 
 // フォントや表示幅によって収まらない文字列だけ横幅を調整する。
-function fitCells(table){
-  if(!table.clientWidth)return;
-  if($('page').clientWidth<=600){
-    for(const span of table.querySelectorAll('th>span,td>span')){
-      span.style.marginInline=span.style.transform='';
-    }
-    return;
-  }
-  for(const span of table.querySelectorAll('th>span,td>span')){
-    const available=span.parentElement.clientWidth-2;
-    const width=span.offsetWidth;
-    span.style.marginInline=Math.min(0,(available-width)/2)+'px';
-    span.style.transform='scaleX('+Math.min(1,available/width)+')';
-  }
-}
-const resize=window.ResizeObserver&&new ResizeObserver(entries=>{
-  for(const entry of entries)fitCells(entry.target);
-});
-document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('table').forEach(fitCells));
 // フォント・選択・表示幅の変更後に、折り返す前の文字幅で判定する。
 function arrange(el){
-  if(!el.clientWidth||$('page').clientWidth>600)return;
+  if(!el.clientWidth)return;
+  const desktop=$('page').clientWidth>600;
   if(el.matches('.stats')){
     const intro=el.closest('.intro');
     intro.classList.remove('overflow');
@@ -333,7 +501,8 @@ function arrange(el){
     el.style.setProperty('--name',n+'px');
     return el.scrollWidth;
   };
-  const size=edition?(measure(13)>width?12:13):headingSize(width,measure);
+  const resultTitle=desktop&&el.closest('#results')&&!edition;
+  const size=edition?(measure(13)>width?12:13):resultTitle?headingSize(width,measure,20,16):headingSize(width,measure);
   el.style.whiteSpace='';
   el.style.setProperty('--name',size+'px');
 }
@@ -347,9 +516,8 @@ function setPriceSize(value){
 }
 function add(parent,tag,value,cls){
   const el=document.createElement(tag);
-  if(tag==='table')resize?.observe(el);
   if(value!=null){
-    if(resize&&(tag==='td'||tag==='th'))add(el,'span',value);
+    if(window.ResizeObserver&&(tag==='td'||tag==='th'))add(el,'span',value);
     else el.textContent=value;
   }
   if(cls)el.className=cls;
@@ -434,7 +602,7 @@ function sizePicker(field,used){
 function prices(box,editions,used){
   const p=data.prices,job=data.machijob;
   const options=editions.flatMap(m=>priceOptions(m,p));
-  if(!options.length)return add(box,'p','料金は担当者に確認','small');
+  if(!options.length)return add(box,'p','料金は担当者に確認','small noRates');
   const controls=add(box,'div',null,'rates');
   add(controls,'b','料金','phoneText');
   if(options.length>1){
@@ -493,7 +661,9 @@ function prices(box,editions,used){
 function card(editions,used){
   const m=editions[0],grouped=editions.length>1;
   const heading=headingFor(editions);
-  const box=add(out,'article'),top=add(box,'div',null,'intro'),line=add(top,'div',null,'line');
+  const box=add(out,'article',null,'band');
+  const information=add(box,'div',null,'information');
+  const top=add(information,'div',null,'intro'),line=add(top,'div',null,'line');
   add(line,'h3',heading);
   const copy=variants(add(line,'button'),'日程をコピー','コピー');
   copy.setAttribute('aria-label','日程をコピー');
@@ -513,11 +683,13 @@ function card(editions,used){
     add(areas,'summary','配布地域を見る');
     areas.ontoggle=()=>{if(areas.open)used()};
   }
+  const list=grouped?add(information,'div',null,editions.length>8?'editions many':'editions'):null;
   for(const v of editions){
-    const item=grouped?add(box,'div',null,'edition'):box;
+    const item=grouped?add(list,'div',null,'edition'):information;
     if(grouped){
       add(item,'b',v.name,'wideText');
       const name=add(item,'b',editionName(v),'phoneText');
+      if(editionName(v).length>11)item.className+=' long';
       name.setAttribute('aria-label',v.name);
       add(item,'span',v.copies.toLocaleString('ja-JP')+'部');
     }
@@ -540,15 +712,16 @@ function card(editions,used){
     }
     if(grouped)layout?.observe(item.querySelector('b.phoneText'));
   }
-  if(areas)box.append(areas);
+  if(areas)information.append(areas);
   layout?.observe(stats);
   layout?.observe(line.querySelector('h3'));
   const notes=[...new Set(editions.flatMap(v=>v.notes))];
-  for(const n of notes)add(box,'p',n,'small');
-  const content=add(box,'div'),grid=add(content,'div',null,'grid');
+  for(const n of notes)add(information,'p',n,'small');
+  const content=add(box,'div',null,'schedule'),grid=add(content,'div',null,'grid');
   const multi=!yui&&new Set(m.issues.map(e=>e.label)).size>1;
   const model=scheduleTable(m),rows=model.rows.filter(r=>r.cells);
   const tabular=model.headers[0]==='区分';
+  if(tabular)box.className+=' tabular';
   for(const g of m.months){
     const col=add(grid,'section',null,'month');
     add(col,'h4',g.month.replace(/-0?/,'/')+'月号');
@@ -559,13 +732,16 @@ function card(editions,used){
     }
     for(const e of g.rows)renderRow(col,e,m,multi,tabular&&rows.shift(),tabular&&model.headers.length===5);
   }
+  for(const g of m.months)for(const e of g.rows){
+    if(e.flags.length)add(content,'aside',reviewText(e),'warn desktopReview moved');
+  }
   if(m.short)add(content,'p','この先は未掲載');
   for(const e of m.reviews)add(content,'p',reviewText(e,true),'warn');
   for(const note of model.notes){
     if(note==='※この先は未掲載'||(!tabular&&note.endsWith('の申込締切は過ぎています')))continue;
     add(content,'p',note,'phoneText');
   }
-  const fallback=add(box,'div');
+  const fallback=add(box,'div',null,'fallback');
   copy.onclick=async()=>{
     used();
     const text=editions.map(v=>v.name).join('、')+'\n'+content.innerText+'\n'+notes.join('\n');
@@ -710,7 +886,7 @@ function showSummary(){
   const items=add(bundle,'div',null,'price-size');
   const picker=sizePicker(items,render);
   const generate=add(items,'button','画像で保存','primary');
-  const preview=add(items,'div',null,'preview'),body=add(bundle,'div');
+  const preview=add(items,'div',null,'preview'),body=add(bundle,'div',null,'summaryCards');
   let groups;
   function render(){
     release();

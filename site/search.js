@@ -125,9 +125,8 @@ function compactDate(iso){
 function editionName(m){
   return m.name.slice(seriesName(m)?.length||0).trim()||m.name;
 }
-function headingSize(available,measure){
-  let size=18;
-  while(size>13&&measure(size)>available)size--;
+function headingSize(available,measure,size=18,minimum=13){
+  while(size>minimum&&measure(size)>available)size--;
   return size;
 }
 function rawDates(e){
