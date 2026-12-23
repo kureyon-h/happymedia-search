@@ -68,8 +68,9 @@ function schedule(m,today) {
     if(!groups.has(e.month)) groups.set(e.month,[]);
     groups.get(e.month).push({...e,expired:!!e.deadline && e.deadline<today});
   }
-  const months=Array.from(groups,([month,rows])=>({month,rows})).sort((a,b)=>a.month.localeCompare(b.month)).slice(0,3);
-  return {months,reviews,short:months.length<3};
+  const allMonths=Array.from(groups,([month,rows])=>({month,rows})).sort((a,b)=>a.month.localeCompare(b.month));
+  const months=allMonths.slice(0,3);
+  return {months,allMonths,reviews,short:months.length<3};
 }
 function search(query,data,today=localDay()) {
   if(today instanceof Date) today=localDay(today);
@@ -397,11 +398,14 @@ function summaryGroup(group,data,size,choices){
   const notes=[...new Set(group.flatMap(v=>v.notes))];
   return {heading:headingFor(group),kind,editions,notes,calendar:scheduleTable(m),rates:priceTable(group,data,size,choices)};
 }
-// まとめた情報誌の日程を、1誌1行・月号を横並びの表にする。wantedは表示する月号(なければ直近3か月)。
+// まとめた情報誌の日程を、1誌1行・月号を横並びの表にする。
+// startの月号から最大3か月が選べる範囲で、wantedはそのうち表示する月号(なければ範囲の全部)。
 // 1つの月に何度も出る情報誌は、日程が同じものを1つの見出しに並べて週ごとの行にする。
-function planTable(media,wanted){
+function planTable(media,wanted,start){
+  media=media.map(m=>({...m,months:m.allMonths}));
   const all=[...new Set(media.flatMap(m=>m.months.map(g=>g.month)))].sort();
-  const kept=all.filter(k=>wanted?.includes(k)),shown=kept.length?kept:all.slice(0,3);
+  const first=Math.max(0,all.indexOf(start)),range=all.slice(first,first+3);
+  const kept=range.filter(k=>wanted?.includes(k)),shown=kept.length?kept:range;
   const label=(k,i,list)=>(i&&list[i-1].slice(0,4)===k.slice(0,4)?'':k.slice(0,4)+'年')+Number(k.slice(5))+'月号';
   const blank={text:'―'},notes=[],single=[],grouped=new Map(),facts=new Map();
   const fact=(text,name)=>facts.set(text,(facts.get(text)||new Set()).add(name));
@@ -420,7 +424,7 @@ function planTable(media,wanted){
       if(v.e.deadline&&v.e.deadlineRule)fact('申込締切は'+v.e.deadlineRule+'で計算',m.name);
       if(v.e.start&&v.e.start!==v.e.publish)fact('発行日と別に配布開始日あり',m.name);
     }
-    if(m.months.some(g=>g.rows.length>1)){
+    if(visible.length&&m.months.some(g=>g.rows.length>1)){
       const labels=[...new Set(visible.map(v=>v.row.cells[0]))].sort();
       const rows=labels.map(name=>({name,cells:shown.flatMap(k=>{
         const hit=(byMonth.get(k)||[]).find(v=>v.row.cells[0]===name);
@@ -443,7 +447,8 @@ function planTable(media,wanted){
   if(vc)notes.push('※VC誌の校了日はデータ入稿の締切日です');
   if(flagged.length)notes.push('※日程に要確認の注記あり（各誌の表を参照）：'+flagged.join('、'));
   if(missing)notes.push('※「―」は未掲載、または校了済みの月号');
-  return {months:all.map((key,i)=>({key,label:label(key,i,all),on:shown.includes(key)})),heads:shown.map(label),
+  return {start:all[first],starts:all.map((key,i)=>({key,label:all[0].slice(0,4)===all.at(-1).slice(0,4)?Number(key.slice(5))+'月号':label(key,i,all)})),
+    months:range.map((key,i)=>({key,label:label(key,i,range),on:shown.includes(key)})),heads:shown.map(label),
     rows:[...single,...[...grouped.values()].flatMap(g=>[{section:g.names.join('、'),start:true},...g.rows])],notes};
 }
 if(typeof module!=='undefined')module.exports={planTable,quote,quoteTable,withTax,assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};

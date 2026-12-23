@@ -426,11 +426,12 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 }
 @container(max-width:600px){
   .quote .line button,.plan .line button{height:30px;padding:0 7px;font-size:12px}
-  .plan{padding:6px 3px;margin:0 0 10px}
-  .plan :is(.line,.months){margin-inline:3px}
-  .plan h3{font-size:16px}
-  .plan .months{gap:2px 12px}
-  .plan .months label{font-size:13px}
+  #bundle .plan{padding:6px 3px;margin:0 0 10px}
+  #bundle .plan :is(.line,.months){margin-inline:3px}
+  #bundle .plan h3{font-size:16px}
+  #bundle .plan .months{gap:4px 8px}
+  #bundle .plan .months label{font-size:12px;gap:3px;letter-spacing:-.03em}
+  #bundle .plan .months input{width:20px;height:20px}
   #bundle .planTable :is(th,td){padding:0 1px}
   #bundle .planTable td:first-child{font-size:10.5px;letter-spacing:-.05em;padding-left:2px}
   #bundle .planTable tr:first-child th:first-child{width:26%}
@@ -442,9 +443,11 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   #bundle .planTable:not(.months1) td:not(:first-child){font-size:10.5px;letter-spacing:-.06em}
   #bundle .planTable:not(.months1) td.when>span{display:block}
   #bundle .planTable:not(.months1) td.when>span+span{font-size:9.5px;font-weight:500;letter-spacing:0}
-  .plan>.small{font-size:11px;line-height:1.35;margin:2px 3px}
+  #bundle .plan>.small{font-size:11px;line-height:1.35;margin:2px 3px}
 }
 @container(max-width:355px){
+  #bundle .plan .months{gap:4px 5px}
+  #bundle .plan .months label{font-size:11px;gap:2px}
   #bundle .planTable:not(.months1):not(.months2) td:not(:first-child){font-size:9.5px}
   #bundle .planTable:not(.months1) td:first-child{font-size:10px}
   #bundle .planTable tr:nth-child(2) th{font-size:9px}
@@ -460,7 +463,8 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 .plan{grid-column:1/-1;margin:0 0 18px;padding:8px;border:2px solid #1F5C63;border-radius:8px;max-width:960px}
 .plan .line{display:flex;align-items:center;gap:8px;margin:0 0 4px}
 .plan h3{font-size:18px;margin:0 auto 0 0;white-space:nowrap}
-.plan .months{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px}
+.plan .months{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0 0 6px}
+#bundle .plan .months select{width:auto;height:30px;min-height:30px;margin:0;padding:0 2px;font-size:16px;border:1px solid #288080;border-radius:6px}
 .plan .months label{display:flex;align-items:center;gap:4px;min-height:28px;font-size:14px;white-space:nowrap}
 .plan .months input{width:22px;height:22px;margin:0;accent-color:#1F5C63}
 #bundle .planTable{width:100%;table-layout:fixed;font-family:inherit;font-size:13px;letter-spacing:normal}
@@ -815,7 +819,7 @@ function arrange(el){
 const layout=window.ResizeObserver&&new ResizeObserver(entries=>entries.forEach(e=>arrange(e.target)));
 document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('article h3,.stats').forEach(arrange));
 const sizes=new Map(),priceViews=[],vcChoices=new Map(),ownSizes=new Map();
-let quoteCount=1,quoteCombined=false,planMonths=null;
+let quoteCount=1,quoteCombined=false,planMonths=null,planStart='';
 function setPriceSize(value){
   priceSize=sizes.has(value)?value:'';
   try{localStorage.setItem('priceSize',priceSize)}catch{}
@@ -1580,13 +1584,24 @@ function showSummary(){
     planBox.replaceChildren();
     planModel=null;
     if(!media.some(m=>m.months.length))return;
-    planModel=planTable(media,planMonths);
+    planModel=planTable(media,planMonths,planStart);
     const n=planModel.heads.length,head=add(planBox,'div',null,'line');
     add(head,'h3','スケジュールのまとめ');
     saveButton(head,planBox,'スケジュールのまとめ',()=>({plan:planModel}));
     const pick=add(planBox,'div',null,'months');
     pick.setAttribute('role','group');
     pick.setAttribute('aria-label','表示する月号');
+    // 開始の月号を選ぶと、そこから3か月分を表示する。
+    const from=add(pick,'select');
+    from.setAttribute('aria-label','表示を始める月号');
+    for(const month of planModel.starts)add(from,'option',month.label+'〜').value=month.key;
+    from.value=planModel.start;
+    from.onchange=()=>{planStart=from.value;planMonths=null;redraw('表示を始める月号')};
+    function redraw(focus){
+      release();
+      renderPlan(media);
+      [...(planBox.querySelectorAll?.('input,select')||[])].find(b=>b.getAttribute('aria-label')===focus)?.focus({preventScroll:true});
+    }
     for(const month of planModel.months){
       const label=add(pick,'label'),box=add(label,'input');
       box.type='checkbox';
@@ -1594,12 +1609,10 @@ function showSummary(){
       box.setAttribute('aria-label',month.label+'を表示');
       // 最後の1つは外せない。表が空になるのを防ぐ。
       box.disabled=month.on&&n===1;
-      add(label,'span',month.label);
+      add(label,'span',month.label.replace(/^\d+年/,''));
       box.onchange=()=>{
         planMonths=planModel.months.filter(m=>m.key===month.key?box.checked:m.on).map(m=>m.key);
-        release();
-        renderPlan(media);
-        [...(planBox.querySelectorAll?.('input')||[])].find(b=>b.getAttribute('aria-label')===month.label+'を表示')?.focus({preventScroll:true});
+        redraw(month.label+'を表示');
       };
     }
     const table=add(planBox,'table',null,'planTable months'+n),top=add(table,'tr'),sub=add(table,'tr');
@@ -1780,12 +1793,13 @@ function restorePage(){
     else openMap(restoreMap.keys,restoreMap);
   }
 }
-window.claude?.hot?.snapshot(()=>({quoteCount,quoteCombined,planMonths,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
+window.claude?.hot?.snapshot(()=>({quoteCount,quoteCombined,planMonths,planStart,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
 window.claude?.hot?.ready(state=>{
   displayMode(state?.mobile===true);
   if(state?.quoteCount>=1&&state.quoteCount<=12)quoteCount=state.quoteCount;
   quoteCombined=state?.quoteCombined===true;
   if(Array.isArray(state?.planMonths))planMonths=state.planMonths;
+  if(typeof state?.planStart==='string')planStart=state.planStart;
   if(typeof state?.priceSize==='string'){
     if(data)setPriceSize(state.priceSize);
     else priceSize=state.priceSize;

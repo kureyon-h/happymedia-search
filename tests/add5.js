@@ -181,6 +181,12 @@ async function main(){
   assert.deepEqual(boxesOf().map(b=>[b.checked,b.disabled]),[[true,true],[false,false],[false,false]]);
   assert.doesNotMatch(planBox.all('table')[0].innerText,/3月号|4月号/);
   assert.deepEqual([...ui.snapshot().planMonths],['2027-02']);
+  // 開始の月号を変えると、そこから3か月分になる。
+  const from=planBox.all('select')[0];
+  from.value='2027-05';from.onchange();
+  assert.deepEqual(boxesOf().map(b=>b.checked),[true,true,true]);
+  assert.match(planBox.all('table')[0].innerText,/5月号.*6月号.*7月号/);
+  assert.equal(ui.snapshot().planStart,'2027-05');
   // 1誌だけサイズを変えると、その行と上のカードだけが変わる。一括で変えると揃う。
   const one=()=>named('くれよん一宮・稲沢版のサイズ');
   assert.equal(one().value,'ad:本文1P');

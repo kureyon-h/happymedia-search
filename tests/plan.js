@@ -17,13 +17,26 @@ for(const wanted of [['2027-02'],['2027-04'],['2027-02','2027-04'],months]){
 }
 for(const wanted of [null,undefined,[],['2020-01']])assert.equal(s.planTable(pick('くれよん'),wanted).heads.length,3);
 assert.deepEqual(s.planTable(pick('くれよん'),months).heads,['2027年2月号','3月号','4月号']);
+// 先の月号: 開始月から最大3か月。範囲の外の月号は選べない
+{
+  const list=pick('くれよん'),base=s.planTable(list);
+  const keys=base.starts.map(x=>x.key);
+  assert.ok(keys.includes('2027-05')&&keys.includes('2027-06'),keys.join());
+  for(const [i,start] of keys.entries()){
+    const t=s.planTable(list,null,start);
+    assert.equal(t.start,start);
+    assert.deepEqual(t.months.map(m=>m.key),keys.slice(i,i+3));
+    assert.ok(t.heads.length<=3);
+    assert.deepEqual(s.planTable(list,[start],start).months.map(m=>m.on),keys.slice(i,i+3).map(k=>k===start));
+  }
+  assert.equal(s.planTable(list,null,'1999-01').start,keys[0]);
+}
 // 全誌の全日付を元データと照合する
 let dates=0;
-for(const m of all)for(const wanted of [...months.map(k=>[k]),months]){
-  if(!m.months.some(g=>wanted.includes(g.month)))continue;
-  const t=s.planTable([m],wanted),shown=t.months.filter(x=>x.on).map(x=>x.key);
+for(const m of all)for(const start of m.allMonths.map(g=>g.month))for(const wanted of [[start],null]){
+  const t=s.planTable([m],wanted,start),shown=t.months.filter(x=>x.on).map(x=>x.key);
   const got=t.rows.filter(r=>r.cells).flatMap(r=>r.cells.map((c,i)=>shown[Math.floor(i/3)]+c.text)).filter(x=>/\(/.test(x)).sort();
-  const want=m.months.filter(g=>shown.includes(g.month)).flatMap(g=>g.rows.flatMap(e=>[e.deadline,e.close,e.publish].filter(Boolean).map(x=>g.month+text(x)))).sort();
+  const want=m.allMonths.filter(g=>shown.includes(g.month)).flatMap(g=>g.rows.flatMap(e=>[e.deadline,e.close,e.publish].filter(Boolean).map(x=>g.month+text(x)))).sort();
   assert.deepEqual(got,want,m.name);
   dates+=got.length;
 }
@@ -33,6 +46,10 @@ assert.equal(w.rows[0].name,'くれよん一宮・稲沢版');
 assert.deepEqual(w.rows[1].section.split('、'),news.map(m=>m.name));
 assert.deepEqual(w.rows.slice(2).map(r=>r.name),['1w','2w','3w','4w','5w']);
 assert.ok(w.rows[0].cells[0].expired&&w.notes.some(n=>n.includes('灰色')));
+// 先の月号がまだない情報誌は、週刊でも1誌1行で「―」にする
+const later=s.planTable([...pick('くれよん一宮'),...news.slice(0,3)],null,'2027-05');
+assert.deepEqual(later.rows.map(r=>r.name),['くれよん一宮・稲沢版',...news.slice(0,3).map(m=>m.name)]);
+assert.ok(later.rows[1].cells.every(c=>c.text==='―')&&later.notes.some(n=>n.includes('「―」は未掲載')));
 // 画像: 12誌は1枚に収まり、全誌でも各4000px以下。明細がすべて入る
 const ctx=vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../site/export.js'),'utf8')+';this.x=mediaExport',ctx);
