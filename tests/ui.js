@@ -213,7 +213,7 @@ setImmediate(async()=>{
   assert.deepEqual(data.vcPrices,sources.map(({id,...source})=>source));
   assert.doesNotMatch(JSON.stringify(data),/代理店|マージン|仕入/);
   const names=new Set(sources.flatMap(s=>s.media));
-  assert.equal(names.size,83);
+  assert.equal(names.size,84);
   const draw=vm.runInContext('(box,m)=>{priceViews.length=0;prices(box,[m],()=>{})}',ctx);
   const summaryFor=vm.runInContext('(m)=>summaryGroup(resolveMedia([mediaKey(m)],index,data,localDay()),data,sizes.get(priceSize),vcChoices)',ctx);
   const image=require('../site/export');
@@ -298,5 +298,5 @@ setImmediate(async()=>{
   assert.equal(out.all('dt')[0].textContent,'年1回');
   assert.equal(amounts(out)[0],'554,400円');
   assert.match(run('月刊マルータ'),/料金は担当者に確認/);
-  console.log('Node OK: VC等83誌・'+tables+'表・'+count+'行の全額、回数、版、税、注記、まとめ・保存画像');
+  console.log('Node OK: VC等84誌・'+tables+'表・'+count+'行の全額、回数、版、税、注記、まとめ・保存画像');
 });

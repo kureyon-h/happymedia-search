@@ -64,7 +64,7 @@ class BuildTests(unittest.TestCase):
     def test_vc_prices(self):
         warnings=[]
         self.assertEqual(b.vc_prices(media,warnings),data['vcPrices'])
-        missing={'月刊エー・クラス','ぱど埼玉西版','まるごと県央！','月刊マルータ','てくてくぷらす'}
+        missing={'ぱど埼玉西版','まるごと県央！','月刊マルータ','てくてくぷらす'}
         missing.update(name for name in by_name if name.startswith('ARIFT'))
         self.assertCountEqual(warnings,['料金なしのまま '+name for name in missing])
         with self.assertRaisesRegex(ValueError,'月刊こじゃんと'):
