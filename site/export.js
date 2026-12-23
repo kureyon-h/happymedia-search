@@ -19,12 +19,12 @@ const mediaExport=(()=>{
     return result;
   }
   function rowsFor(group,measure=estimate){
-    const rows=[];
+    const rows=[],quote=group.quote;
     const part=(text,size=24,bold=false)=>({text,size,bold});
     function grid(type,cells,height,bg='',expired=false){
       const w=width/cells.length;
       const runs=cells.map((text,i)=>({
-        ...part(text,height===76?30:24,true),x:(i+.5)*w,y:height/2,align:'center',max:w-6,
+        ...part(text,height>=60?30:24,true),x:(i+.5)*w,y:height/2,align:'center',max:w-6,
         color:expired&&i===1?'#627475':ink
       }));
       rows.push({type,height,runs,bg,columns:cells.length});
@@ -35,8 +35,8 @@ const mediaExport=(()=>{
       if(model.title){paragraph(model.title,isPrice?'price':'year',isPrice?26:24,true,isPrice?18:10);rows.at(-1).height+=6}
       grid(isPrice?'tiers':'schedule',model.headers,56,green);
       for(const row of model.rows){
-        if(row.section)grid('section',[row.section],52,'#F0F7F6');
-        else grid(isPrice?'amount':'issue',row.cells,76,'',row.expired);
+        if(row.section)grid('section',[row.section],52,row.total?'#FFF6B8':'#F0F7F6');
+        else grid(isPrice?'amount':'issue',row.cells,isPrice&&(quote||model.rows.some(r=>r.taxed))?60:76,row.total?'#FFF6B8':'',row.expired);
         rows.at(-1).monthStart=row.monthStart;
       }
       model.notes.forEach((note,i)=>paragraph(note,'info',24,false,i?0:8));
@@ -48,6 +48,11 @@ const mediaExport=(()=>{
         ...part(value,size,bold),x:inset,y:before+inset+h*(i+.5),color:warn?'#7A1328':ink
       }));
       rows.push({type,runs,height:before+2*inset+h*runs.length,bg:warn?'#FDE8EC':''});
+    }
+    if(quote){
+      rows.push({type:'heading',runs:[{...part('料金のまとめ（円）',38,true),x:0,y:52}],height:86,rule:2});
+      table({...quote,title:''},true);
+      return rows;
     }
     const badge=measure(group.kind,24,true)+24;
     const names=lines(group.heading,width-badge-16,38,true,measure);
@@ -105,7 +110,8 @@ const mediaExport=(()=>{
         })()]);
     }catch{return fallback}finally{clearTimeout(timer)}
   }
-  async function images(groups,day,asOf){
+  async function images(groups,day,asOf,quote){
+    if(quote)groups=[...groups,{quote}];
     const family=await fonts(),canvas=document.createElement('canvas');
     canvas.width=1080;
     const c=canvas.getContext('2d');

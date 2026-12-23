@@ -228,15 +228,20 @@ const DistributionMap=(()=>{
       ctx.scale(z,z);
       ctx.translate(-x,-y);
       ctx.lineJoin='round';
-      ctx.lineWidth=.6/z;
-      ctx.strokeStyle='#FCFEFF';
-      for(const {path,i} of shapes){
+      // 広域では白い境界線が密集して色が薄く見えるため、塗りと同じ色でなぞる。
+      const far=z<.05;
+      ctx.lineWidth=(far?.8:.6)/z;
+      const outline=()=>{ctx.strokeStyle=far?ctx.fillStyle:'#FCFEFF';ctx.stroke(path)};
+      let path;
+      for(const shape of shapes){
+        const {i}=shape;
+        path=shape.path;
         const all=geo.byPlace[i];
         const hits=fills[i];
         if(marked.length&&(hits.length||summary||!all.some(e=>group.includes(e.m)||others.includes(e.m)))){
-          ctx.fillStyle=hits.length?paintColor(hits,focus):all.length?'#F4F1DF':'#EEF1EA';
+          ctx.fillStyle=hits.length?paintColor(hits,focus):all.length?'#F2D67C':'#EEF1EA';
           ctx.fill(path,'evenodd');
-          ctx.stroke(path);
+          outline();
           continue;
         }
         const primary=hover.length?hover:group;
@@ -245,16 +250,16 @@ const DistributionMap=(()=>{
         const medium=!chosen&&all.some(e=>secondary.includes(e.m));
         const entries=chosen?all.filter(e=>primary.includes(e.m)):
           medium?all.filter(e=>secondary.includes(e.m)):all;
-        ctx.fillStyle='#E9F0DC';
+        ctx.fillStyle='#E8EEE4';
         ctx.fill(path,'evenodd');
         if(entries.length){
-          const color=chosen?'#1F5C63':medium?'#6FA3A0':'#FFF0A3';
+          const color=chosen?'#1F5C63':medium?'#6FA3A0':'#FFCF4A';
           ctx.globalAlpha=chosen ? .82 : 1;
           ctx.fillStyle=entries.every(e=>e.area.partial)?stripe(color):color;
           ctx.fill(path,'evenodd');
           ctx.globalAlpha=1;
         }
-        ctx.stroke(path);
+        outline();
       }
       ctx.lineWidth=1.2/z;
       ctx.strokeStyle='#7C9A9D';

@@ -147,8 +147,16 @@ async function main(){
   assert.ok(child(child(ui.bundle,'price-size'),'preview'));
   assert.equal(ui.bundle.all('h2')[0].textContent,'まとめ　4誌');
   assert.ok(ui.bundle.all('h2')[0].focused);
-  assert.doesNotMatch(ui.bundle.innerText,/円/);
   const picker=ui.bundle.all('select')[0];
+  assert.equal(picker.value,'ad:本文1P');
+  const quoteBox=child(ui.bundle,'quote');
+  assert.match(quoteBox.innerText,/合計（2誌・1回あたり）\s+合計 1,023,000 1,125,300/);
+  const counts=quoteBox.all('select')[0];
+  counts.value='6';counts.onchange();
+  assert.match(quoteBox.innerText,/合計 768,000 844,800.*6回分 4,608,000 5,068,800/);
+  const own=quoteBox.all('select').find(e=>e['aria-label']==='ちいき新聞船橋東版のサイズ');
+  own.value=own.children.find(o=>o.textContent==='全面').value;own.onchange();
+  assert.match(quoteBox.innerText,/合計（3誌/);
   picker.value='ad:本文1P';picker.onchange();
   assert.match(ui.bundle.innerText,/639,000.*388,000.*384,000.*この媒体に同じサイズの料金はありません/);
   assert.equal(ui.snapshot().summary,true);
@@ -191,7 +199,7 @@ async function main(){
   boxes[2].onchange();
   button(ui.bar,'まとめを見る').onclick();
   assert.equal(ui.bundle.all('article').length,7);
-  assert.equal(ui.bundle.all('table').length,7);
+  assert.equal(ui.bundle.all('table').length,8);
   assert.equal(ui.bundle.all('button').filter(b=>b.textContent==='外す').length,7);
   button(ui.bundle,'外す').onclick();
   assert.match(ui.bundle.innerText,/まとめ　6誌/);
@@ -245,7 +253,7 @@ async function main(){
     for(const v of g.editions)assert.ok(runs.some(t=>t.text.includes(v.copies.slice(0,-1))),m.name);
     if(m.name==='むなふ'){
       const height=x.paginate([rows])[0].height;
-      assert.ok(height<=900);
+      assert.ok(height<=960,String(height));
       console.log('Node OK: むなふ 本文1P '+height+'px');
     }
     if(m.name.startsWith('ちいき新聞'))assert.doesNotMatch(text,/9\/\/18/);
@@ -347,7 +355,7 @@ function checkModels(ui){
       const plan=size.type==='ad'?data.prices:data.machijob;
       const amounts=s.priceOptions(m,data.prices).flatMap(o=>{
         const prices=size.type==='ad'?o.values:plan.ranks['DEF'.includes(o.rank)?'DEF':o.rank];
-        return prices[0][size.index]==='設定なし'?[]:prices.map(r=>r[size.index].toLocaleString('ja-JP'));
+        return prices[0][size.index]==='設定なし'?[]:[prices.map(r=>r[size.index].toLocaleString('ja-JP')),prices.map(r=>Math.floor(r[size.index]*11/10).toLocaleString('ja-JP'))].flat();
       });
       assert.deepEqual(g.rates.rows.flatMap(r=>r.cells||[]),amounts);
     }
@@ -371,7 +379,7 @@ function checkModels(ui){
     grid.forEach((r,i)=>{
       const values=trs[i].children.map(c=>c.textContent);
       assert.deepEqual(r.runs.map(t=>t.text),values);
-      assert.equal(r.height,r.type==='section'?52:['tiers','schedule'].includes(r.type)?56:76);
+      assert.equal(r.height,r.type==='section'?52:['tiers','schedule'].includes(r.type)?56:r.type==='amount'?60:76);
       r.runs.forEach((run,j)=>{
         assert.equal(run.x,(j+.5)*(984/values.length));
         assert.doesNotMatch(run.text,/[\r\n]/);

@@ -102,7 +102,15 @@ setImmediate(async()=>{
   ctx.navigator.clipboard={writeText:async text=>{copied=text}};
   const picker=article=>article.all('optgroup').length?article.all('select').at(-1):null;
   function change(el,value){el.value=value;el.onchange()}
-  const amounts=article=>article.all('dd').map(el=>el.textContent);
+  const comma=n=>n.toLocaleString('ja-JP');
+  const num=t=>Number(t.replace(/[^\d]/g,''));
+  // 併記した税込(税別)の金額も毎回確かめ、主の金額だけを返す。
+  const amounts=article=>article.all('dd').map(el=>{
+    const main=el.textContent,[,tax,other]=(el.all('small')[0]?.textContent||'').split(/(税込|税別)/);
+    if(main==='設定なし')assert.equal(tax,undefined);
+    else assert.equal(other,comma(tax==='税込'?Math.floor(num(main)*11/10):Math.round(num(main)*10/11)));
+    return main;
+  });
   run('江南市');
   assert.equal(picker(out).value,'');
   assert.equal(out.all('dl').length,0);
@@ -269,10 +277,13 @@ setImmediate(async()=>{
           assert.equal(box.all('h4')[0].innerText.replaceAll('\n',''),row.size+'・'+source.tax);
           if(source.tax==='税込')assert.equal(box.all('strong')[0].textContent,'税込');
           const g=summaryFor(m),runs=image.rowsFor(g);
-          assert.ok(g.rates.title.includes(source.tax),name);
+          assert.ok(g.rates.title.includes('上段 税別／下段 税込'),name);
+          assert.equal(g.rates.notes.some(n=>n.includes('税込の資料')),source.tax==='税込',name);
           assert.ok(runs.some(r=>r.type==='price'&&r.runs.some(p=>p.bold&&p.text.includes(source.tax))));
           assert.deepEqual(Array.from(g.rates.headers),t.tiers);
-          assert.deepEqual(Array.from(runs.find(r=>r.type==='amount').runs,p=>p.text),values);
+          const pair=runs.filter(r=>r.type==='amount').slice(0,2).map(r=>Array.from(r.runs,p=>p.text));
+          assert.deepEqual(pair[source.tax==='税込'?1:0],values);
+          assert.deepEqual(pair[source.tax==='税込'?0:1],row.values.map(n=>n===null?'設定なし':comma(source.tax==='税込'?Math.round(n*10/11):Math.floor(n*11/10))));
           count++;
         }
       }

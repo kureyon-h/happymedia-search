@@ -257,7 +257,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   strokes.length=0;
   draw(0);
   assert.ok(badges(nodes.bundle).length>=12);
-  assert.ok(strokes.some(([color,width])=>color.endsWith('88')&&width>=2));
+  assert.ok(strokes.some(([color,width])=>typeof color==='string'&&color.endsWith('88')&&width>=2));
   motion.matches=false;
   nodes.q.value='';
   evaluate('input.value="";run();showSummary()');

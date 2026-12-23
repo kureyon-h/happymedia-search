@@ -380,6 +380,19 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 .scroll .vcTable{width:100%}
 .scroll .vcTable th:first-child:not([colspan]){width:200px;white-space:normal;overflow-wrap:anywhere}
 .vcNote{font-size:12px}
+.quote{grid-column:1/-1;margin:14px 0 18px;padding:10px;border:2px solid #1F5C63;border-radius:8px}
+.quote .line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.quote h3{font-size:18px;margin:0}
+.quote select,#bundle .quote select{display:inline-block;width:auto;max-width:100%;height:34px;min-height:34px;margin:0 0 0 6px;font-size:16px;border:1px solid #288080;border-radius:6px}
+.quoteTable th[colspan]{text-align:left;white-space:normal;height:auto;padding:5px 8px;font-weight:700}
+.quoteTable,#bundle .quoteTable{font-family:inherit;font-size:14px}
+.quoteTable th[colspan]{letter-spacing:normal}
+.quoteTable td{font-size:16px;height:34px;font-variant-numeric:tabular-nums}
+.quoteTable .muted th{font-weight:500}
+.quoteTable .total>*{background:#FFF6B8;color:#143f44}
+.quoteTable .total td{font-size:17px;font-weight:900;height:40px}
+.taxed td{font-weight:500}
+.price-size dd small{font-size:12px;font-weight:500;margin-left:6px}
 .vcTax{font-size:inherit;font-weight:900;color:#143f44}
 .rates:has(+.lists .vcNote) select{max-width:100%}
 .mapActions{display:flex;gap:6px;grid-area:2/2}
@@ -550,7 +563,8 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   #results .rates [aria-live]{flex:2 0 408px}
   #results .rates h4{margin:0;line-height:16px}
   #results .rates h4 small{font-size:12px}
-  #results .rates dl{grid-auto-flow:column;grid-template-columns:none;grid-template-rows:18px 18px;grid-auto-columns:minmax(0,1fr);text-align:center;gap:0;font-size:12px}
+  #results .rates dd small{display:block;margin:0;line-height:14px}
+  #results .rates dl{grid-auto-flow:column;grid-template-columns:none;grid-template-rows:18px 32px;grid-auto-columns:minmax(0,1fr);text-align:center;gap:0;font-size:12px}
   #results .rates:has(+.lists .vcNote) dl{grid-template-columns:none}
   #results .rates dt{background:var(--soft)}
   #results .rates dd{text-align:center}
@@ -595,8 +609,8 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
       <canvas id="mapCanvas" tabindex="0" aria-label="配布エリア。矢印で移動、プラスとマイナスで拡大縮小、Enterで中央の配布情報を表示"></canvas>
       <div id="mapLegend">
 
-        <span style="--fill:#1F5C63">この情報誌</span><span style="--fill:#FFF0A3">ほかの配布エリア</span>
-        <span style="--fill:#E9F0DC">配布なし</span><span style="--fill:repeating-linear-gradient(135deg,#1F5C63 0 2px,white 2px 4px)">一部地域のみ</span>
+        <span style="--fill:#1F5C63">この情報誌</span><span style="--fill:#FFCF4A">ほかの配布エリア</span>
+        <span style="--fill:#E8EEE4">配布なし</span><span style="--fill:repeating-linear-gradient(135deg,#1F5C63 0 2px,white 2px 4px)">一部地域のみ</span>
       </div>
       <details id="checkedLegend" open hidden><summary>凡例</summary><div id="colorList"></div>
         <small>細い斜線は一部地域のみ・縦縞は複数誌</small>
@@ -693,7 +707,8 @@ function arrange(el){
 }
 const layout=window.ResizeObserver&&new ResizeObserver(entries=>entries.forEach(e=>arrange(e.target)));
 document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('article h3,.stats').forEach(arrange));
-const sizes=new Map(),priceViews=[],vcChoices=new Map();
+const sizes=new Map(),priceViews=[],vcChoices=new Map(),ownSizes=new Map();
+let quoteCount=1;
 function setPriceSize(value){
   priceSize=sizes.has(value)?value:'';
   try{localStorage.setItem('priceSize',priceSize)}catch{}
@@ -803,6 +818,13 @@ function vcList(area,option,kind){
     }
   }
 }
+// 金額と、もう一方の税区分の金額を並べる。
+function amount(list,value,tax){
+  const cell=add(list,'dd',vcAmount(value)+(value==null?'':'円'));
+  if(value==null)return;
+  const {ex,inc}=withTax(value,tax);
+  add(cell,'small',tax==='税込'?'税別'+ex.toLocaleString('ja-JP'):'税込'+inc.toLocaleString('ja-JP'));
+}
 function prices(box,editions,used){
   const p=data.prices,job=data.machijob;
   const vc=editions.flatMap(m=>vcOptions(m.name,data));
@@ -846,7 +868,7 @@ function prices(box,editions,used){
       const list=add(result,'dl');
       row.values.forEach((n,i)=>{
         add(list,'dt',table.tiers[i]);
-        add(list,'dd',vcAmount(n)+(n==null?'':'円'));
+        amount(list,n,tax);
       });
       return;
     }
@@ -865,7 +887,7 @@ function prices(box,editions,used){
     rows.forEach((row,i)=>{
       const tier=plan.tiers[i];
       add(list,'dt',onDesktop()?shortTier(tier):tier);
-      add(list,'dd',row[index].toLocaleString('ja-JP')+'円');
+      amount(list,row[index],'税別');
     });
     add(result,'p','1回掲載あたり・税別','small wideText');
   }
@@ -1249,6 +1271,7 @@ function renderTable(box,model){
   for(const row of model.rows){
     const tr=row.section?sectionRow(table,row.section,model.headers.length):add(table,'tr');
     if(row.later){tr.className='later';tr.hidden=true}
+    if(row.taxed)tr.className='taxed';
     if(!row.section){
       row.cells.forEach((text,i)=>add(tr,'td',text,row.expired&&i===1?'expired':row.soon?.[i]?'soon':''));
     }
@@ -1272,11 +1295,12 @@ function showSummary(){
   if(returnMap)add(bundle,'button','地図に戻る').onclick=back;
   else variants(add(bundle,'button'),'検索結果に戻る','戻る').onclick=back;
   add(bundle,'button','地図で見る','summaryMap').onclick=()=>openMap(checked,{overview:true});
+  if(!priceSize)setPriceSize('ad:本文1P');
   const items=add(bundle,'div',null,'price-size');
   const picker=sizePicker(items,render);
   const generate=add(items,'button','画像で保存','primary');
-  const preview=add(items,'div',null,'preview'),body=add(bundle,'div',null,'summaryCards');
-  let groups;
+  const preview=add(items,'div',null,'preview'),body=add(bundle,'div',null,'summaryCards'),total=add(bundle,'section',null,'quote');
+  let groups,quoteModel;
   refreshSummary=render;
   function render(){
     title.textContent="まとめ　"+checked.length+"誌";
@@ -1325,9 +1349,56 @@ function showSummary(){
       renderTable(box,g.calendar);
       if(g.rates)renderTable(box,g.rates);
     }
+    renderQuote(media,local);
+  }
+  function renderQuote(media,size){
+    total.replaceChildren();
+    if(!media.length){quoteModel=null;return}
+    const result=quote(media,data,size,quoteCount,vcChoices,ownSizes);
+    quoteModel=quoteTable(result);
+    const head=add(total,'div',null,'line');
+    add(head,'h3','料金のまとめ');
+    const label=add(head,'label');
+    add(label,'span','掲載回数　');
+    const counts=add(label,'select');
+    for(const n of [1,3,6,9,12])add(counts,'option',n+'回').value=String(n);
+    counts.value=String(quoteCount);
+    counts.onchange=()=>{quoteCount=Number(counts.value);redo('掲載回数')};
+    counts.setAttribute('aria-label','掲載回数');
+    const table=add(total,'table',null,'compact quoteTable'),header=add(table,'tr');
+    for(const title of quoteModel.headers)add(header,'th',title);
+    for(const row of quoteModel.rows){
+      if(!row.section){
+        const tr=add(table,'tr',null,row.total?'total':'');
+        for(const text of row.cells)add(tr,'td',text);
+        continue;
+      }
+      const tr=sectionRow(table,row.item?.variants.length?[row.item.name,row.item.label].filter(Boolean).join('　'):row.section,3);
+      tr.className=row.total?'total':row.muted?'muted':'item';
+      const item=row.item;
+      if(!item)continue;
+      const cell=tr.children[0];
+      const choose=(title,options,value,change)=>{
+        const select=add(cell,'select');
+        select.setAttribute('aria-label',item.name+'の'+title);
+        for(const [v,text] of options)add(select,'option',text).value=v;
+        select.value=value;
+        select.onchange=()=>{change(select.value);redo(select.getAttribute?.('aria-label'))};
+      };
+      if(item.variants.length)choose('版',item.variants.map(v=>[v,v]),item.variant,v=>vcChoices.set(item.name,v));
+      if(item.sizes.length&&(!item.size||ownSizes.has(item.name)))
+        choose('サイズ',[['','サイズを選択'],...item.sizes.map(s=>[s.value,s.label])],item.size,v=>v?ownSizes.set(item.name,v):ownSizes.delete(item.name));
+    }
+    for(const note of quoteModel.notes)add(total,'p',note,'small');
+    function redo(focus){
+      release();
+      preview.replaceChildren();
+      renderQuote(media,size);
+      [...(total.querySelectorAll?.('select')||[])].find(s=>s.getAttribute('aria-label')===focus)?.focus({preventScroll:true});
+    }
   }
   render();
-  generate.onclick=()=>makePreview(generate,preview,groups);
+  generate.onclick=()=>makePreview(generate,preview,groups,quoteModel);
   title.focus({preventScroll:true});
   scrollSource().reveal(title);
 }
@@ -1344,7 +1415,7 @@ function release(){
   urls.length=0;
 }
 window.addEventListener?.('pagehide',event=>{if(!event.persisted)release()});
-async function makePreview(button,preview,groups){
+async function makePreview(button,preview,groups,model){
   if(button.disabled)return;
   release();
   const id=generation;
@@ -1353,7 +1424,7 @@ async function makePreview(button,preview,groups){
   preview.replaceChildren();
   const hint='画像を長押し（パソコンは右クリック）して保存してください';
   try{
-    const files=await mediaExport.images(groups,localDay(),data.asOf);
+    const files=await mediaExport.images(groups,localDay(),data.asOf,model);
     if(id!==generation)return;
     const controls=[];
     for(const [i,file] of files.entries()){
@@ -1473,9 +1544,10 @@ function restorePage(){
     else openMap(restoreMap.keys,restoreMap);
   }
 }
-window.claude?.hot?.snapshot(()=>({colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
+window.claude?.hot?.snapshot(()=>({quoteCount,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
 window.claude?.hot?.ready(state=>{
   displayMode(state?.mobile===true);
+  if([1,3,6,9,12].includes(state?.quoteCount))quoteCount=state.quoteCount;
   if(typeof state?.priceSize==='string'){
     if(data)setPriceSize(state.priceSize);
     else priceSize=state.priceSize;

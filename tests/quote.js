@@ -1,0 +1,57 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const s=require('../site/search'),data=require('../site/data.json');
+const day='2026-12-23',index=new Map(data.media.map(m=>[s.mediaKey(m),m]));
+const live=list=>s.resolveMedia(list.map(s.mediaKey),index,data,day);
+const pick=(...names)=>live(names.flatMap(n=>data.media.filter(m=>m.name.startsWith(n))));
+const full={type:'ad',index:data.prices.columns.indexOf('本文1P')};
+const sum=q=>[q.priced,q.ex,q.inc];
+assert.deepEqual(s.withTax(639000,'税別'),{ex:639000,inc:702900});
+assert.deepEqual(s.withTax(110000,'税込'),{ex:100000,inc:110000});
+assert.deepEqual(s.withTax(null,'税別'),{ex:null,inc:null});
+// 直営2誌: 639,000+384,000、6回は480,000+288,000
+const two=pick('くれよん一宮','くれよん江南');
+assert.deepEqual(sum(s.quote(two,data,full,1)),[2,1023000,1125300]);
+assert.deepEqual(sum(s.quote(two,data,full,6)),[2,768000,844800]);
+const eight=pick('くれよん一宮','くれよん江南','むなふ','ふじえ','ちいき新聞船橋東','GiFUTO','月刊マルータ','mydo沼津');
+const q=s.quote(eight,data,full,1);
+assert.deepEqual(sum(q),[6,2631000,2894100]);
+const t=s.quoteTable(q);
+assert.ok(t.notes[0].startsWith('※合計に含まない情報誌：')&&t.notes[0].includes('月刊マルータ'));
+assert.ok(t.notes.some(n=>n.includes('ふじえ～らは税込の資料')));
+assert.ok(!t.rows.some(r=>r.section?.startsWith('総額')));
+assert.deepEqual(s.quoteTable(s.quote(two,data,full,6)).rows.at(-1).cells,['6回分','4,608,000','5,068,800']);
+// 版と個別サイズの選択
+const gifuto=pick('GiFUTO'),v=s.quote(gifuto,data,full).items[0].variants;
+assert.deepEqual(v.map(x=>s.quote(gifuto,data,full,1,new Map([[gifuto[0].name,x]])).ex),[639000,523000,480000]);
+const chiiki=pick('ちいき新聞船橋東'),item=s.quote(chiiki,data,full).items[0];
+assert.equal(item.reason,'サイズを選んでください');
+const page=item.sizes.find(x=>x.label==='全面').value;
+assert.equal(s.quote(chiiki,data,full,1,new Map(),new Map([[chiiki[0].name,page]])).ex,428000);
+// 全誌×全サイズ×回数: 合計が明細の和になり、回数の区分が掲載回数を超えない
+const all=live(data.media);let cases=0;
+const sizes=['prices','machijob'].flatMap((k,j)=>data[k].columns.map((_,i)=>({type:j?'job':'ad',index:i})));
+for(const size of sizes)for(const count of [1,3,6,9,12]){
+  const r=s.quote(all,data,size,count),ok=r.items.filter(i=>!i.reason);
+  assert.equal(r.items.length,all.length);
+  assert.equal(r.priced,ok.length);
+  assert.equal(r.ex,ok.reduce((n,i)=>n+i.ex,0));
+  assert.equal(r.inc,ok.reduce((n,i)=>n+i.inc,0));
+  for(const i of ok){
+    assert.ok(Number.isInteger(i.ex)&&Number.isInteger(i.inc)&&i.inc>i.ex,i.name);
+    const start=Number(i.tier.normalize('NFKC').match(/\d+/)?.[0]??1);
+    if(!i.single)assert.ok(start<=count||i.tier===undefined,i.name+i.tier+count);
+    cases++;
+  }
+}
+// 画像にも明細と合計が入り、50誌でも1枚4000px以下
+const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../site/export.js'),'utf8')+';this.x=mediaExport',ctx);
+const model=s.quoteTable(s.quote(all.slice(0,50),data,full,6)),rows=ctx.x.rowsFor({quote:model});
+const text=Array.from(rows).flatMap(r=>Array.from(r.runs,p=>p.text));
+assert.equal(text[0],'料金のまとめ（円）');
+for(const cell of model.rows.flatMap(r=>r.cells||[r.section]))assert.ok(text.includes(cell),cell);
+const pages=ctx.x.paginate([rows]);
+assert.ok(Array.from(pages).every(p=>p.height<=4000));
+console.log('Node OK: 料金のまとめ '+cases+'件・合計・税込・回数・版・画像'+pages.length+'枚');

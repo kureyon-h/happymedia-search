@@ -202,6 +202,79 @@ function vcMatch(option,key){
   }
 }
 const noSize='この媒体に同じサイズの料金はありません';
+// 料金表は税別(一部の資料は税込)。もう一方は消費税10%で計算する。
+function withTax(value,tax){
+  if(typeof value!=='number')return {ex:null,inc:null};
+  return tax==='税込'?{ex:Math.round(value*10/11),inc:value}:{ex:value,inc:Math.floor(value*11/10)};
+}
+function taxRows(values,tax){
+  const pairs=values.map(v=>withTax(v,tax));
+  return [{cells:pairs.map(p=>vcAmount(p.ex))},{cells:pairs.map(p=>vcAmount(p.inc)),taxed:true}];
+}
+const taxTitle='（円・上段 税別／下段 税込）';
+const taxNote='※税込の資料のため、税別は税込から計算';
+function tierStart(tier){
+  const text=tier.normalize('NFKC');
+  return /\d/.test(text)?Number(text.match(/\d+/)[0]):/年間/.test(text)?12:1;
+}
+// まとめた情報誌の料金を、選んだサイズと掲載回数で1誌1行にし、合計する。
+function quote(media,data,size,count=1,choices=new Map(),own=new Map()){
+  const shared=size&&(size.key??size.type+':'+(size.type==='job'?data.machijob:data.prices).columns[size.index]);
+  const items=media.map(m=>{
+    const item={key:mediaKey(m),name:m.name,variants:[],variant:'',sizes:[],size:''};
+    const vc=vcOptions(m.name,data);
+    const variants=vc.length?vc:currentKind(m)==='VC'?[]:priceOptions(m,data.prices);
+    if(!variants.length)return {...item,reason:'料金は担当者に確認'};
+    const chosen=variants.find(v=>v.label===choices.get(m.name))||variants[0];
+    if(variants.length>1){item.variants=variants.map(v=>v.label);item.variant=chosen.label}
+    const wanted=[own.get(m.name),size?.preferred,shared].filter(Boolean);
+    let tiers=tierLabels,tax='税別',values;
+    if(vc.length){
+      item.sizes=chosen.tables.flatMap(t=>t.rows.map(r=>({value:vcKey(chosen,t,r),label:(t.kind==='job'?'求人 ':'')+r.size})));
+      const match=wanted.map(k=>vcMatch(chosen,k)).find(Boolean);
+      if(match){
+        ({tiers}=match.table);({values}=match.row);({tax}=chosen.source);
+        item.size=vcKey(chosen,match.table,match.row);
+      }
+    }else{
+      const band='DEF'.includes(chosen.rank)?'DEF':chosen.rank;
+      for(const [type,plan] of [['ad',data.prices],['job',data.machijob]])plan.columns.forEach((column,i)=>{
+        const value=type+':'+column;
+        item.sizes.push({value,label:(type==='job'?'まちJOB ':'')+column});
+        if(value===wanted.find(k=>/^(ad|job):/.test(k)))
+          [item.size,values]=[value,(type==='job'?plan.ranks[band]:chosen.values).map(row=>row[i])];
+      });
+    }
+    if(!values)return {...item,reason:'サイズを選んでください'};
+    item.label=item.sizes.find(s=>s.value===item.size).label;
+    let index=0;
+    tiers.forEach((tier,i)=>{if(tierStart(tier)<=count)index=i});
+    item.tier=tiers[index];
+    item.single=tiers.length===1&&count>1;
+    item.tax=tax;
+    Object.assign(item,withTax(values[index],tax));
+    return item.ex==null?{...item,reason:'この回数・版では設定なし'}:item;
+  });
+  const priced=items.filter(i=>!i.reason),sum=k=>priced.reduce((n,i)=>n+i[k],0);
+  return {items,count,priced:priced.length,ex:sum('ex'),inc:sum('inc')};
+}
+function quoteTable(q){
+  const yen=n=>n.toLocaleString('ja-JP');
+  const rows=q.items.flatMap(i=>[
+    {section:[i.name,i.variant,i.label].filter(Boolean).join('　'),item:i,monthStart:true},
+    i.reason?{section:i.reason,muted:true}:{cells:[i.tier,yen(i.ex),yen(i.inc)]}
+  ]);
+  rows.push({section:'合計（'+q.priced+'誌・1回あたり）',total:true,monthStart:true},{cells:['合計',yen(q.ex),yen(q.inc)],total:true});
+  if(q.count>1)rows.push({section:'総額（各誌'+q.count+'回掲載した場合）',total:true},{cells:[q.count+'回分',yen(q.ex*q.count),yen(q.inc*q.count)],total:true});
+  const names=list=>list.map(i=>i.name).join('、');
+  const skipped=q.items.filter(i=>i.reason),taxed=q.items.filter(i=>!i.reason&&i.tax==='税込'),single=q.items.filter(i=>!i.reason&&i.single);
+  return {title:'料金のまとめ（円）',headers:['掲載回数','税別','税込'],rows,notes:[
+    ...(skipped.length?['※合計に含まない情報誌：'+names(skipped)]:[]),
+    ...(taxed.length?['※'+names(taxed)+'は税込の資料のため、税別は税込から計算']:[]),
+    ...(single.length?['※'+names(single)+'は回数別の料金表がないため、1回の料金で計算']:[]),
+    '※税込は消費税10%で計算。制作費・取材費・撮影費などが別にかかる場合があります'
+  ]};
+}
 function priceTable(group,data,size,choices){
   if(!size)return null;
   const key=size.key??size.type+':'+(size.type==='job'?data.machijob:data.prices).columns[size.index];
@@ -214,8 +287,9 @@ function priceTable(group,data,size,choices){
     const prefix=group.length>1||variants.length>1?option.label+'　':'';
     if(!match){sections.push({notice:noSize});continue}
     const {row,table}=match;
-    sections.push({title:prefix+row.size+'・'+option.source.tax+'（円）',headers:table.tiers,
-      rows:[{cells:row.values.map(vcAmount)}],notes:[]});
+    const tax=option.source.tax;
+    sections.push({title:prefix+row.size+taxTitle,headers:table.tiers,
+      rows:taxRows(row.values,tax),notes:tax==='税込'?[taxNote]:[]});
   }
   if(sections.length){
     const matches=sections.filter(s=>!s.notice);
@@ -230,13 +304,12 @@ function priceTable(group,data,size,choices){
   if(!options.length)return {notice:'料金は担当者に確認'};
   if(size.key)return {notice:noSize};
   const {type,index}=size,job=type==='job',plan=job?data.machijob:data.prices;
-  const title=(job?'まちJOB ':'')+plan.columns[index]+'の料金（円・税別）';
+  const title=(job?'まちJOB ':'')+plan.columns[index]+'の料金'+taxTitle;
   const rows=[];
   for(const {label,rank,values} of options){
     if(options.length>1)rows.push({section:label+'（ランク'+rank+'）'});
     const prices=job?plan.ranks['DEF'.includes(rank)?'DEF':rank]:values;
-    rows.push(prices[0][index]==='設定なし'?{section:'この版では設定なし'}:
-      {cells:prices.map(row=>row[index].toLocaleString('ja-JP'))});
+    rows.push(...(prices[0][index]==='設定なし'?[{section:'この版では設定なし'}]:taxRows(prices.map(row=>row[index]),'税別')));
   }
   return {title,headers:tierLabels,rows,notes:[tierNote]};
 }
@@ -313,4 +386,4 @@ function summaryGroup(group,data,size,choices){
   const notes=[...new Set(group.flatMap(v=>v.notes))];
   return {heading:headingFor(group),kind,editions,notes,calendar:scheduleTable(m),rates:priceTable(group,data,size,choices)};
 }
-if(typeof module!=='undefined')module.exports={assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};
+if(typeof module!=='undefined')module.exports={quote,quoteTable,withTax,assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};
