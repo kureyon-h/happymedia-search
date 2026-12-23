@@ -28,7 +28,7 @@ for(const cls of ['many','tabular']){
   assert.ok(desktop.includes(band+' .lists details+details summary{top:0;left:50%}'));
 }
 assert.match(desktop,/grid-template-columns:260px minmax\(0,1fr\) 280px/);
-assert.match(desktop,/grid-template-columns:repeat\(auto-fill,minmax\(440px,1fr\)\)/);
+assert.match(desktop,/grid-template-columns:repeat\(auto-fill,minmax\(360px,1fr\)\)/);
 assert.match(desktop,/\.editions\.many\{[^}]*repeat\(2,/);
 assert.match(desktop,/\.lists summary\{position:absolute;grid-area:2\/3/);
 assert.match(html,/<meta name="robots" content="noindex">/);

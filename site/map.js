@@ -80,12 +80,72 @@ const DistributionMap=(()=>{
     return {shapes,borders,labels,world:bounds(places.map(p=>p.box)),...match(map,data.media)};
   }
 
+  function coverage(entries,lookup){
+    const hits=new Map();
+    for(const {m,area} of entries){
+      const row=lookup.get(m);
+      if(!row)continue;
+      if(!hits.has(row))hits.set(row,{row,partial:true});
+      if(!area.partial)hits.get(row).partial=false;
+    }
+    return [...hits.values()].sort((a,b)=>a.row.number-b.row.number);
+  }
   function create(data,onSchedule){
     const get=id=>document.getElementById(id);
     const layer=get('mapLayer'),canvas=get('mapCanvas'),ctx=canvas.getContext('2d');
     const panel=get('mapPanel'),content=get('mapContent'),closeButton=get('mapClose');
     const status=get('mapStatus'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
-    const background=['viewport','bar','mode'].map(get);
+    const background=['viewport','mode'].map(get);
+    let embedded=false,overview=false,hover=[],others=[],marked=[],sheet=55;
+    const grip=get('grip');
+    function setSheet(value){
+      sheet=value;
+      panel.style?.setProperty('--sheet',sheet+'%');
+      grip.setAttribute('aria-label','配布情報の高さを変更 現在'+sheet+'%');
+    }
+    let startY,swiped=false;
+    grip.onpointerdown=e=>{
+      grip.setPointerCapture(e.pointerId);
+      startY=e.clientY;
+      swiped=false;
+    };
+    grip.onpointerup=e=>{
+      const delta=startY-e.clientY;
+      swiped=Math.abs(delta)>10;
+      if(swiped)setSheet(clamp(sheet+Math.sign(delta)*30,25,85));
+    };
+    grip.onclick=e=>{if(!e.detail||!swiped)setSheet(sheet===85?25:sheet+30)};
+    const legend=get('checkedLegend'),lookup=new Map();
+    let fills=[];
+    function sync(items){
+      if(marked===items)return;
+      hover=others=[];
+      marked=items;
+      patterns.clear();
+      lookup.clear();
+      const list=get('colorList');
+      list.replaceChildren();
+      legend.hidden=!items.length;
+      get('mapLegend').hidden=!!items.length;
+      for(const row of items){
+        const members=raw(row.keys);
+        for(const m of members)lookup.set(m,row);
+        const el=button(list,'',()=>{
+          const ids=members.flatMap(m=>[...geo.byMedia.get(m)]);
+          if(ids.length)go(bounds(ids.map(i=>geo.shapes[i].box)));
+        });
+        badge(el,row);
+        add(el,'span',row.title);
+      }
+      if(geo){
+        fills=geo.byPlace.map(entries=>coverage(entries,lookup));
+        if(summary&&overview&&!layer.hidden){
+          group=raw(checked);
+          selected=new Set(group.flatMap(m=>[...geo.byMedia.get(m)]));
+        }
+      }
+      redraw();
+    }
     let loading,geo,group=[],selected=new Set(),active=-1,origin,position;
     let view,w,h,dpr,frame,animation,inertia,autoBox,lastTap,drag,tapTimer;
     const pointers=new Map();
@@ -110,10 +170,57 @@ const DistributionMap=(()=>{
       pattern.setTransform(new DOMMatrix().scale(.5/view.z));
       return pattern;
     }
+    // Pattern dimensions are CSS pixels. Each publication owns one 10px column.
+    const patterns=new Map();
+    let markers=[];
+    function paintColor(hits,focus){
+      const key=hits.map(({row,partial})=>row.number+(partial?'p':'')+(focus===row?'h':focus?'d':'')).join(',');
+      if(!patterns.has(key)){
+        const tile=document.createElement('canvas');
+        tile.width=10*hits.length;
+        tile.height=20;
+        const c=tile.getContext('2d');
+        hits.forEach(({row,partial},i)=>{
+          c.save();
+          c.translate(i*10,0);
+          c.beginPath();
+          c.rect(0,0,10,20);
+          c.clip();
+          c.fillStyle='#FFFFFF';
+          c.fillRect(0,0,10,20);
+          const lines=(color,width,step,reverse)=>{
+            c.beginPath();
+            c.lineWidth=width;
+            c.strokeStyle=color;
+            for(let y=-10;y<=30;y+=step){
+              c.moveTo(0,y);
+              c.lineTo(10,y+(reverse?10:-10));
+            }
+            c.stroke();
+          };
+          if(partial)lines(row.color,1.6,5,false);
+          else{
+            c.fillStyle=row.color;
+            c.fillRect(0,0,10,20);
+          }
+          if(row.band)lines(labelInk(row.color)+'88',1+row.band,10,true);
+          if(focus){
+            c.fillStyle=focus===row?'#00000033':'#FFFFFFBA';
+            c.fillRect(0,0,10,20);
+          }
+          c.restore();
+        });
+        patterns.set(key,ctx.createPattern(tile,'repeat'));
+      }
+      const pattern=patterns.get(key);
+      pattern.setTransform(new DOMMatrix().scale(1/view.z));
+      return pattern;
+    }
     function paint(){
       const {x,y,z}=view;
       const visible=({box:[l,t,r,b]})=>l<=x+w/(2*z)&&r>=x-w/(2*z)&&t<=y+h/(2*z)&&b>=y-h/(2*z);
       const shapes=geo.shapes.filter(visible);
+      const focus=hover.map(m=>lookup.get(m)).find(Boolean);
       ctx.setTransform(dpr,0,0,dpr,0,0);
       ctx.clearRect(0,0,w,h);
       ctx.save();
@@ -124,12 +231,24 @@ const DistributionMap=(()=>{
       ctx.lineWidth=.6/z;
       ctx.strokeStyle='#FCFEFF';
       for(const {path,i} of shapes){
-        const chosen=selected.has(i);
-        const entries=chosen?geo.byPlace[i].filter(e=>group.includes(e.m)):geo.byPlace[i];
+        const all=geo.byPlace[i];
+        const hits=fills[i];
+        if(marked.length&&(hits.length||summary||!all.some(e=>group.includes(e.m)||others.includes(e.m)))){
+          ctx.fillStyle=hits.length?paintColor(hits,focus):all.length?'#F4F1DF':'#EEF1EA';
+          ctx.fill(path,'evenodd');
+          ctx.stroke(path);
+          continue;
+        }
+        const primary=hover.length?hover:group;
+        const chosen=all.some(e=>primary.includes(e.m));
+        const secondary=hover.length?others:group;
+        const medium=!chosen&&all.some(e=>secondary.includes(e.m));
+        const entries=chosen?all.filter(e=>primary.includes(e.m)):
+          medium?all.filter(e=>secondary.includes(e.m)):all;
         ctx.fillStyle='#E9F0DC';
         ctx.fill(path,'evenodd');
         if(entries.length){
-          const color=chosen?'#1F5C63':'#FFF0A3';
+          const color=chosen?'#1F5C63':medium?'#6FA3A0':'#FFF0A3';
           ctx.globalAlpha=chosen ? .82 : 1;
           ctx.fillStyle=entries.every(e=>e.area.partial)?stripe(color):color;
           ctx.fill(path,'evenodd');
@@ -150,26 +269,53 @@ const DistributionMap=(()=>{
       ctx.textBaseline='middle';
       ctx.textAlign='center';
       ctx.lineJoin='round';
+      markers=[];
+      // map.json places label inside the largest polygon, including for islands.
+      if(marked.length)for(const s of shapes){
+        const hits=fills[s.i];
+        if(!hits.length)continue;
+        const a=(s.label[0]-x)*z+w/2,b=(s.label[1]-y)*z+h/2;
+        const text=hits.map(hit=>hit.row.number).join('・');
+        ctx.font='bold 12px sans-serif';
+        const half=Math.max(10,ctx.measureText(text).width/2+4);
+        if(a<-half||a>w+half||b<-10||b>h+10)continue;
+        used.push([a-half,a+half,b]);
+        markers.push({a,b,half,id:s.i});
+        ctx.globalAlpha=focus&&!hits.some(hit=>hit.row===focus) ? .35 : 1;
+        ctx.beginPath();
+        ctx.roundRect(a-half,b-10,half*2,20,10);
+        ctx.fillStyle='white';
+        ctx.fill();
+        ctx.strokeStyle=hits[0].row.color;
+        ctx.lineWidth=1.5;
+        ctx.stroke();
+        ctx.fillStyle='#143F44';
+        ctx.fillText(text,a,b);
+        ctx.globalAlpha=1;
+      }
       const labels=wide?[...shapes.filter(s=>selected.has(s.i)),...geo.labels]:
         shapes.sort((a,b)=>Number(selected.has(b.i))-Number(selected.has(a.i)));
       for(const s of labels){
-        const a=(s.label[0]-x)*z+w/2,b=(s.label[1]-y)*z+h/2;
+        if(s.city==='所属未定地')continue;
+        const hits=fills[s.i];
+        const a=(s.label[0]-x)*z+w/2,b=(s.label[1]-y)*z+h/2+(hits?.length?21:0);
         const title=s.city?s.ward||s.city:s.name;
         if(a<0||a>w||b<10||b>h-10)continue;
         ctx.font=(s.city?'12px':'bold 13px')+' "Zen Kaku Gothic New", sans-serif';
         const half=ctx.measureText(title).width/2+4;
         if(a<half||a>w-half||used.some(([l,r,v])=>Math.abs(v-b)<19&&l<a+half&&r>a-half))continue;
         used.push([a-half,a+half,b]);
-        const chosen=selected.has(s.i);
-        ctx.strokeStyle=chosen?'#123F44':'white';
-        ctx.fillStyle=chosen?'white':'#143F44';
+        const chosen=hover.length?geo.byPlace[s.i]?.some(e=>hover.includes(e.m)):selected.has(s.i);
+        const light=hits?.length?labelInk(hits[0].row.color)==='#FFFFFF':chosen&&!summary;
+        ctx.strokeStyle=light?'#123F44':'white';
+        ctx.fillStyle=light?'white':'#143F44';
         ctx.lineWidth=3;
         ctx.strokeText(title,a,b);
         ctx.fillText(title,a,b);
       }
     }
     function redraw(){
-      if(!frame&&!layer.hidden&&geo)frame=requestAnimationFrame(draw);
+      if(!frame&&!layer.hidden&&geo&&view)frame=requestAnimationFrame(draw);
     }
     function draw(now){
       frame=0;
@@ -198,12 +344,18 @@ const DistributionMap=(()=>{
       canvas.width=Math.round(w*dpr);
       canvas.height=Math.round(h*dpr);
       if(autoBox){
-        const target=bounded(fit(autoBox,w,h));
+        // Keep the fitted areas below the open legend and clear of the zoom buttons.
+        const top=marked.length?Math.min(h*.4,legend.offsetHeight||0):0;
+        const right=marked.length?Math.min(50,w*.2):0;
+        const target=bounded(fit(autoBox,w-right,h-top));
+        target.y-=top/(2*target.z);
+        target.x+=right/(2*target.z);
         if(animation)animation.to=target;
         else view=target;
       }else view=bounded(view);
       redraw();
     }
+    legend.ontoggle=()=>{if(autoBox)resize()};
     function go(box){
       cancelTap();
       autoBox=box;
@@ -276,12 +428,7 @@ const DistributionMap=(()=>{
         }
         cancelTap();
         lastTap={...screen,time:e.timeStamp};
-        const x=view.x+p.x/view.z,y=view.y+p.y/view.z;
-        ctx.save();
-        ctx.resetTransform();
-        const id=geo.shapes.findIndex(({box:[l,t,r,b],path})=>
-          x>=l&&x<=r&&y>=t&&y<=b&&ctx.isPointInPath(path,x,y,'evenodd'));
-        ctx.restore();
+        const id=placeAt(p);
         // Wait for the second tap before changing the canvas size.
         tapTimer=setTimeout(()=>inspect(id),320);
       }else if(drag.velocity&&!reduce.matches&&e.timeStamp-drag.time<70){
@@ -289,6 +436,17 @@ const DistributionMap=(()=>{
         redraw();
       }
     };
+    function placeAt(p){
+      const marker=markers.findLast(({a,b,half})=>Math.abs(p.x+w/2-a)<=half&&Math.abs(p.y+h/2-b)<=10);
+      if(marker)return marker.id;
+      const x=view.x+p.x/view.z,y=view.y+p.y/view.z;
+      ctx.save();
+      ctx.resetTransform();
+      const id=geo.shapes.findIndex(({box:[l,t,r,b],path})=>
+        x>=l&&x<=r&&y>=t&&y<=b&&ctx.isPointInPath(path,x,y,'evenodd'));
+      ctx.restore();
+      return id;
+    }
 
     function button(parent,text,fn){
       const el=add(parent,'button',text);
@@ -308,9 +466,17 @@ const DistributionMap=(()=>{
         });
       }
     }
+    function describe(editions,entries){
+      const members=editions.map(m=>index.get(mediaKey(m)));
+      const section=add(content,'section');
+      mapSection(section,members,entries);
+      button(section,'エリアを表示',()=>{choose(members);get('mapPanelClose').focus()});
+      button(section,'日程を見る',()=>{close(false);onSchedule(members.map(mediaKey))});
+    }
     function inspect(id){
       cancelTap();
       active=id;
+      panelChecks.length=0;
       content.replaceChildren();
       panel.hidden=id<0;
       if(id>=0){
@@ -319,22 +485,7 @@ const DistributionMap=(()=>{
         const groups=groupEditions(media.map(m=>expandMedia(m,data)));
         add(content,'strong',geo.shapes[id].name+'　'+groups.length+'誌');
         if(!groups.length)add(content,'p','配布されている情報誌はありません');
-        for(const editions of groups){
-          const section=add(content,'section');
-          const members=editions.map(m=>media.find(v=>mediaKey(v)===mediaKey(m)));
-          add(section,'b',headingFor(members));
-          const m=editions[0];
-          const kind=currentKind({...m,...schedule(m,localDay())});
-          const total=members.reduce((s,v)=>s+v.copies,0);
-          add(section,'p',kind+'　'+total.toLocaleString('ja-JP')+'部');
-          const notes=entries.filter(e=>members.includes(e.m)&&e.area.partial)
-            .map(e=>e.area.note).filter(Boolean);
-          if(entries.some(e=>members.includes(e.m)&&e.area.partial))
-            add(section,'p','一部地域のみ　'+[...new Set(notes)].join('、'));
-          if(members.length>1)add(section,'p','版ごとの境目は地図では分かりません');
-          button(section,'エリアを表示',()=>{choose(members);closeButton.focus()});
-          button(section,'日程を見る',()=>{close();onSchedule(members.map(mediaKey))});
-        }
+        for(const editions of groups)describe(editions,entries);
         if(group.length)areaList();
         content.scrollTop=0;
       }
@@ -350,35 +501,55 @@ const DistributionMap=(()=>{
       cancelTap();
       active=-1;
       panel.hidden=false;
+      panelChecks.length=0;
       content.replaceChildren();
+      if(!overview&&group.length)describe(group,group.flatMap(m=>m.areas.map(area=>({m,area}))));
       areaList();
       content.scrollTop=0;
       resize();
     }
-    function choose(items,saved){
+    function mapTitle(items){
+      if(summary&&overview)return 'まとめの配布エリア';
+      if(!overview)return items.length?headingFor(items):'全国の配布エリア';
+      return items.length?'配布エリア':'地図の市区町村を押すと、届く情報誌が分かります';
+    }
+    function choose(items,saved,all=false){
+      overview=all;
+      hover=others=[];
       group=items;
       selected=new Set(items.flatMap(m=>[...geo.byMedia.get(m)]));
-      get('mapTitle').textContent=items.length?headingFor(items):'全国の配布エリア';
+      get('mapTitle').textContent=mapTitle(items);
       panel.hidden=true;
       active=-1;
       if(!view){autoBox=japan;resize()}
-      if(items.length)showList();
-      if(saved&&[saved.x,saved.y,saved.z].every(Number.isFinite)){
+      if(saved?.active>=0&&geo.shapes[saved.active])inspect(saved.active);
+      else if(saved?.panel??(items.length&&!overview))showList();
+      if(saved?.view&&[saved.view.x,saved.view.y,saved.view.z].every(Number.isFinite)){
         autoBox=animation=null;
-        view=bounded(saved);
+        view=bounded(saved.view);
         resize();
       }else go(selected.size?bounds([...selected].map(i=>geo.shapes[i].box)):japan);
     }
     get('mapList').onclick=()=>{showList();get('mapPanelClose').focus()};
-    get('mapPanelClose').onclick=()=>{inspect(-1);canvas.focus()};
+    get('mapPanelClose').onclick=()=>{
+      inspect(-1);
+      if(summary&&overview&&selected.size)go(bounds([...selected].map(i=>geo.shapes[i].box)));
+      canvas.focus();
+    };
     get('mapPlus').onclick=()=>zoom(2);
     get('mapMinus').onclick=()=>zoom(.5);
-    get('mapReset').onclick=()=>choose(group);
+    get('mapReset').onclick=()=>summary?choose(raw(checked),null,true):choose(group,null,overview);
     get('mapJapan').onclick=()=>{inspect(-1);go(japan)};
     layer.onkeydown=e=>{
-      if(e.key==='Escape'){e.preventDefault();close();return}
-      if(e.key==='Tab'){
-        const nodes=[...layer.querySelectorAll('button,canvas')].filter(n=>n.getClientRects().length);
+      if(e.key==='Escape'){
+        if(embedded&&panel.hidden)return;
+        e.preventDefault();
+        if(embedded)get('mapPanelClose').onclick();
+        else close();
+        return;
+      }
+      if(!embedded&&e.key==='Tab'){
+        const nodes=[...layer.querySelectorAll('button,canvas,input,summary')].filter(n=>n.getClientRects().length);
         const first=nodes[0],last=nodes.at(-1);
         if(e.shiftKey?document.activeElement===first:document.activeElement===last){
           e.preventDefault();
@@ -386,46 +557,69 @@ const DistributionMap=(()=>{
         }
         return;
       }
-      if(!view||e.ctrlKey||e.metaKey||e.altKey)return;
+      if(e.target!==canvas||!view||e.ctrlKey||e.metaKey||e.altKey)return;
       const arrows={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]};
-      if(Object.hasOwn(arrows,e.key)){
+      if(e.key==='Enter'){
+        inspect(placeAt(center));
+        if(!panel.hidden)get('mapPanelClose').focus();
+      }else if(Object.hasOwn(arrows,e.key)){
         const [x,y]=arrows[e.key];
         move(center,{x,y},1);
       }else if(['+','=','-'].includes(e.key))zoom(e.key==='-' ? .5 : 2);
       else return;
       e.preventDefault();
     };
-    function close(){
+    function close(resume=true){
+      generation++;
+      panelChecks.length=0;
       layer.hidden=true;
       observer.disconnect();
       cancelAnimationFrame(frame);
       frame=0;
       pointers.clear();
       cancelTap();
+      markers=[];
       view=animation=inertia=autoBox=null;
+      if(embedded)return;
+      get('frame').append(bar);
       document.documentElement.classList.remove('mapping');
       for(const el of background)el.inert=false;
-      origin?.focus({preventScroll:true});
-      scrollSource().restore(position);
+      if(position)scrollSource().restore(position);
+      if(resume){resumePage();origin?.focus({preventScroll:true})}
+      showBar();
     }
-    closeButton.onclick=close;
+    closeButton.onclick=()=>close();
     let generation=0;
-    async function open(items=[],saved){
+    async function open(items=[],saved,inline=false,all=false){
+      const opener=!layer.hidden&&!embedded?origin:document.activeElement;
+      if(!layer.hidden)close(false);
+      embedded=inline;
+      closeButton.textContent=summary?'まとめに戻る':'閉じる';
+      overview=all;
+      active=-1;
+      setSheet(saved?.sheet||55);
+      (embedded?get('dock'):get('frame')).append(layer);
+      layer.setAttribute('role',embedded?'region':'dialog');
+      layer.setAttribute('aria-modal',String(!embedded));
       const token=++generation;
-      if(layer.hidden){
-        origin=document.activeElement;
+      if(!embedded){
+        origin=opener;
         position=scrollSource().capture();
       }
       group=items;
-      get('mapTitle').textContent=items.length?headingFor(items):'全国の配布エリア';
-      for(const el of background)el.inert=true;
-      document.documentElement.classList.add('mapping');
+      get('mapTitle').textContent=mapTitle(items);
+      if(!embedded){
+        layer.append(bar);
+        for(const el of background)el.inert=true;
+        document.documentElement.classList.add('mapping');
+      }
       layer.hidden=false;
       panel.hidden=true;
       get('mapBody').hidden=true;
       status.hidden=false;
       status.textContent='地図を読み込んでいます';
-      closeButton.focus({preventScroll:true});
+      showBar();
+      if(!embedded)closeButton.focus({preventScroll:true});
       try{
         loading??=fetch('map.json').then(r=>{
           if(!r.ok)throw Error();
@@ -436,17 +630,26 @@ const DistributionMap=(()=>{
         loading=null;
         if(layer.hidden||token!==generation)return;
         status.textContent='地図を読み込めませんでした';
-        button(status,'もう一度',()=>open(items,saved));
+        button(status,'もう一度',()=>open(items,saved,inline,all));
         return;
       }
       if(layer.hidden||token!==generation)return;
       status.hidden=true;
       get('mapBody').hidden=false;
-      choose(items,saved);
+      fills=geo.byPlace.map(entries=>coverage(entries,lookup));
+      choose(items,saved,all);
+      if(saved){
+        content.querySelectorAll?.('details').forEach((el,i)=>el.open=!!saved.details?.[i]);
+        content.scrollTop=saved.scroll||0;
+      }
       observer.observe(canvas);
     }
-    return {open,snapshot:()=>({open:!layer.hidden,keys:group.map(mediaKey),view})};
+    return {open,close,sync,
+      highlight(items,results=[]){if(embedded){hover=items;others=results;redraw()}},
+      snapshot:()=>({open:!layer.hidden,embedded,overview,keys:group.map(mediaKey),view,active,sheet,
+        panel:!panel.hidden,scroll:content.scrollTop,
+        details:Array.from(content.querySelectorAll?.('details')||[],el=>el.open)})};
   }
-  return {create,match,decode,fit,bounds,anchor,tap,limit};
+  return {create,coverage,match,decode,fit,bounds,anchor,tap,limit};
 })();
 if(typeof module!=='undefined')module.exports=DistributionMap;

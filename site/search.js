@@ -30,6 +30,32 @@ function groupEditions(results) {
   }
   return [...groups.values()];
 }
+const mediaPalette=['#1F5C63','#E07A5F','#3D6FB6','#8A5BA6','#5B9A3C','#C2477F','#B7791F','#2AA5A0','#7A4B32','#6B7280'];
+function labelInk(color){
+  const [r,g,b]=color.slice(1).match(/../g).map(h=>parseInt(h,16)/255)
+    .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return .2126*r+.7152*g+.0722*b>.179?'#000000':'#FFFFFF';
+}
+function assignColors(groups,previous=new Map()){
+  const used=new Set();
+  // Reserve surviving groups before filling any gaps.
+  const rows=groups.map(group=>{
+    const keys=group.map(mediaKey);
+    const number=keys.map(k=>previous.get(k)).find(n=>Number.isInteger(n)&&n>0&&n<=50&&!used.has(n));
+    if(number)used.add(number);
+    return {keys,number,title:headingFor(group)};
+  });
+  let next=1;
+  for(const row of rows){
+    if(!row.number){
+      while(used.has(next))next++;
+      used.add(row.number=next);
+    }
+    row.color=mediaPalette[(row.number-1)%mediaPalette.length];
+    row.band=Math.floor((row.number-1)/mediaPalette.length);
+  }
+  return rows;
+}
 function priceOptions(m,p){
   if(m.kind==='VC'||!m.rank)return [];
   const prefix=Object.keys(p.editionRanks).find(k=>m.name.startsWith(k));
@@ -167,7 +193,7 @@ function priceTable(group,data,size){
   }
   return {title,headers:tierLabels,rows,notes:[tierNote]};
 }
-function scheduleTable(m){
+function scheduleTable(m,today){
   const entries=m.months.flatMap(g=>g.rows);
   const multi=m.months.some(g=>g.rows.length>1);
   const start=entries.some(e=>e.start&&e.start!==e.publish);
@@ -200,7 +226,12 @@ function scheduleTable(m){
         const text=dateText(e,k);
         return ['※要確認','未定','なし','未記入'].includes(text)?text:'未記入';
       });
-      rows.push({cells:[label,...dates],expired:e.expired,monthStart:!multi});
+      const row={cells:[label,...dates],expired:e.expired,monthStart:!multi};
+      if(today)row.soon=[false,...keys.map(k=>{
+        const days=(Date.parse(e[k])-Date.parse(today))/86400000;
+        return days>=0&&days<=7;
+      })];
+      rows.push(row);
       if(e.expired)expired.push(title+(multi?' '+label:''));
       if(e.deadline&&e.deadlineRule)notes.add('※申込締切は'+e.deadlineRule+'で計算');
       if(dates[0]==='※要確認')notes.add('※申込締切の「※要確認」は、カレンダーに記載がありません');
@@ -235,4 +266,4 @@ function summaryGroup(group,data,size){
   const notes=[...new Set(group.flatMap(v=>v.notes))];
   return {heading:headingFor(group),kind,editions,notes,calendar:scheduleTable(m),rates:priceTable(group,data,size)};
 }
-if(typeof module!=='undefined')module.exports={search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};
+if(typeof module!=='undefined')module.exports={assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};

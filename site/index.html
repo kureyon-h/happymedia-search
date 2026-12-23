@@ -339,7 +339,7 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   .preview,.summaryCards{grid-column:1/-1}
   .preview{max-width:560px}
   .preview:empty{display:none}
-  .summaryCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:16px;align-items:start}
+  .summaryCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;align-items:start}
   .compact{font-size:13px;margin:4px 0}
   #bundle article{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center}
   #bundle article>*{grid-column:1/-1;min-width:0}
@@ -465,9 +465,130 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 #mapContent .mapList button{margin:0}
 @container(max-width:600px){
   #mapBody{flex-direction:column}
-  #mapPanel{width:100%;max-height:45%}
+  #mapBody #mapSurface{min-height:68px}
+  #mapBody #mapPanel{flex-shrink:1}
+  #mapPanel{width:100%;height:var(--sheet,55%);max-height:var(--sheet,55%);flex:none}
   .panelHead{position:relative}
-  .panelHead:before{content:"";position:absolute;left:calc(50% - 18px);top:5px;width:36px;height:4px;border-radius:4px;background:var(--ink)}
+  #grip:before{content:"";position:absolute;left:calc(50% - 18px);top:5px;width:36px;height:4px;border-radius:4px;background:var(--ink)}
+}
+#mapContent h4{font-size:13px;margin:4px 0}
+#mapContent .line:has(small:not(:empty)){flex-wrap:wrap}
+#mapContent .line small:not(:empty){flex-basis:100%}
+#mapContent .review{font-size:12px}
+#mapContent .line b{min-width:0}
+#mapContent .compact [colspan]{letter-spacing:normal}
+#mapContent .compact td:first-child{font-feature-settings:"palt"}
+#mapSurface{container-type:size}
+@container(height < 230px){
+  #mapSurface #mapControls{grid-template-columns:repeat(4,32px);gap:3px;bottom:20px}
+  #mapSurface #mapControls button{width:32px;height:32px}
+  #mapSurface .mapSource{max-width:calc(100% - 156px);line-height:1.1;bottom:2px}
+}
+@container(height < 150px){
+  #mapSurface #mapLegend{display:none}
+  #mapSurface .mapSource{top:0;bottom:auto;max-width:calc(100% - 12px)}
+  #mapBody #mapSurface #mapList{top:auto;bottom:3px}
+}
+#workspace{display:contents}
+#enlarge,#grip{display:none}
+.mapSource{font-size:12px}
+#checkedLegend{position:absolute;top:6px;left:6px;max-width:calc(100% - 108px);max-height:40%;overflow:auto;overscroll-behavior:contain;background:#fffffff5;border-radius:6px;padding:0 5px}
+#checkedLegend summary{position:sticky;top:0;background:white;line-height:28px;height:auto;min-height:28px;padding:0}
+#checkedLegend small{font-size:12px}
+@container(max-width:600px){.mapSource{font-size:10px!important;white-space:nowrap}.wideSource{display:none}}
+#checkedLegend:not([hidden])~#mapList{left:auto;right:6px;top:6px}
+#mapSurface #colorList button{display:flex;align-items:center;text-align:left;gap:5px;width:100%;white-space:normal;border:0;padding:3px}
+.mediaNumber{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;font:bold 13px sans-serif;border-radius:3px;vertical-align:middle}
+@container(width >= 1100px){
+  #bundle>.summaryMap{display:none}
+}
+@container(600px < width < 1100px){
+  #workspace #bundle{grid-template-columns:auto auto auto minmax(0,1fr) auto}
+}
+@container(max-width:600px){
+  #workspace #bundle{grid-template-columns:minmax(0,1fr) auto auto}
+  #bundle>button{padding-inline:4px}
+  #bundle h2{font-size:15px}
+}
+#mapContent{padding:6px 8px;scrollbar-width:thin}
+#mapContent .line{flex-wrap:nowrap;gap:5px;margin:0;font-size:16px}
+#mapContent .check{margin-left:auto;flex:none;font-size:13px;gap:4px}
+#mapContent .check input{margin:0;padding:0;width:18px;height:18px}
+#mapContent .compact{font:700 13px/1.25 sans-serif;letter-spacing:-.025em}
+#mapContent :is(td,th){height:28px;padding:0}
+#mapContent .soon{background:#FDE8EC;color:#7A1328}
+#mapContent .small{font-size:12px}
+#mapContent summary{min-height:32px;line-height:32px;height:auto}
+#mapContent details{margin-bottom:4px}
+#mapLayer #bar,body:has(#dock #mapLayer:not([hidden])) #bar{height:44px;padding:0 4px;font-size:13px;flex-wrap:nowrap}
+#mapLayer #bar{position:static;flex:none}
+#mapLayer #bar button{height:32px;padding:0 6px}
+@container(width > 600px){
+  #frame>#mapLayer:has(#mapPanel:not([hidden])) #bar{align-self:end;width:320px}
+  #frame>#mapLayer:has(#mapPanel:not([hidden])):has(#bar:not([hidden])) #mapSurface{margin-bottom:-44px}
+}
+@container(max-width:600px){
+  #mapLayer #grip{display:block;position:absolute;left:35%;width:30%;height:100%;touch-action:none;border:0;background:transparent}
+  #grip:before{top:18px}
+  #mapLayer #mapContent{padding-inline:5px}
+}
+@container(width >= 1100px){
+  /* 幅1124px未満では、左右の余白・間隔・地図360pxを確保した残りを左列に使う。 */
+  #workspace:has(#dock:not([hidden])){display:grid;margin:0 24px;gap:16px;grid-template-columns:minmax(0,min(clamp(700px,64%,1000px),100% - 376px)) minmax(360px,1fr);align-items:start}
+  #workspace:has(#dock:not([hidden])) main{width:100%;margin:0;min-width:0}
+  #workspace:has(#results:empty:not([hidden])){grid-template-columns:1fr;gap:0}
+  #workspace #results:empty{display:none}
+  body:not(.phone) header{position:sticky;top:0;z-index:5}
+  #bundle h2{scroll-margin-top:112px}
+  #dock{position:sticky;top:var(--head,104px);height:calc(100dvh - var(--head,104px) - var(--foot,0px));min-width:0}
+  body.selected #dock{--foot:44px}
+  body:has(#dock #mapLayer:not([hidden])) #bar{justify-content:flex-end;padding-right:24px}
+  #results:empty:not([hidden])~#dock{height:calc(100dvh - var(--head,104px) - var(--foot,0px))}
+  #dock #mapLayer{position:relative;height:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;z-index:0}
+  #dock #mapHead{height:36px}
+  #dock #mapTitle{font-size:13px}
+  #dock #enlarge{display:block}
+  #dock #mapClose{display:none}
+  #dock #mapBody{flex-direction:column}
+  #dock #mapPanel{width:100%;max-height:60%}
+  #results .band{display:block;padding-top:3px}
+  #results .intro{grid-template-columns:fit-content(48%) auto minmax(0,1fr) auto auto;gap:0 6px}
+  #results .intro h3{grid-area:1/1;margin:0;font-size:var(--name,20px);max-width:100%}
+  #results .intro .tag{grid-area:1/2}
+  #results .intro .stats{grid-area:1/3;overflow:hidden}
+  #results .intro.overflow .stats{grid-area:2/1/3/-1;white-space:normal}
+  #results .intro.overflow .frequency{display:inline}
+  #results .intro .mapActions{grid-area:1/4}
+  #results .intro .check{grid-area:1/5}
+  #results .intro [role=status]{grid-row:4}
+  #results .frequency .phoneText{display:inline}
+  #results .frequency .wideText,#results .distribution .moved{display:none!important}
+  #results .editions{display:grid;grid-template-columns:repeat(auto-fit,minmax(288px,1fr));gap:0 12px}
+  #results .edition.long{grid-column:auto}
+  #results .edition b{white-space:normal}
+  #results .month:not(.weekly) .date{grid-template-columns:72px max-content auto;justify-content:start;padding-inline:3px}
+  #results .month:not(.weekly) h4{height:24px;line-height:24px}
+  #results .month:not(.weekly) .date{height:27px}
+  #results .date .value{margin-right:5px}
+  #results .weekly .value{margin:0}
+  #results .date .small{font-size:12px}
+  #results .rates{display:flex;align-items:center;margin-top:3px;flex-wrap:nowrap}
+  #results .rates .price-size{display:contents}
+  #results .rates label{flex:1 1 150px;max-width:220px;margin:0}
+  #results .rates [aria-live]{flex:2 0 408px}
+  #results .rates h4{margin:0;line-height:16px}
+  #results .rates h4 small{font-size:12px}
+  #results .rates dl{grid-auto-flow:column;grid-template-rows:18px 18px;grid-auto-columns:minmax(0,1fr);text-align:center;gap:0;font-size:12px}
+  #results .rates dt{background:var(--soft)}
+  #results .rates dd{text-align:center}
+  #results .lists{position:relative;padding-top:32px}
+  #results .lists summary{grid-area:auto;width:50%;top:0}
+  #results .lists details+details summary{left:50%}
+  #results .band:has(.rates [aria-live]:empty) .rates{max-width:54%}
+  #results .band:has(.rates [aria-live]:empty) .lists{margin-top:-34px;pointer-events:none}
+  #results .lists :is(summary,details>div){pointer-events:auto}
+  #results .band:has(.rates [aria-live]:empty) .lists summary{left:55%;width:23%}
+  #results .band:has(.rates [aria-live]:empty) .lists details+details summary{left:78%;width:22%}
 }
 </style>
 <script src="search.js"></script>
@@ -488,29 +609,34 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 <section id="recent" hidden></section>
 <small id="version"></small></div>
 </div></header>
-<main aria-live="polite" id="results">データを読み込んでいます。</main>
+<div id="workspace"><main aria-live="polite" id="results">データを読み込んでいます。</main>
 <main id="bundle" hidden></main>
+<aside id="dock" hidden></aside></div>
 </div></div>
 <div id="bar" hidden></div>
 <div id="mapLayer" role="dialog" aria-modal="true" aria-label="配布エリアの地図" hidden>
-  <div id="mapHead"><span id="mapTitle"></span><button id="mapClose">閉じる</button></div>
+  <div id="mapHead"><span id="mapTitle"></span><button id="enlarge">大きく表示</button><button id="mapClose">閉じる</button></div>
   <div id="mapStatus" role="status"></div>
   <div id="mapBody" hidden>
     <div id="mapSurface">
-      <canvas id="mapCanvas" tabindex="0" aria-label="配布エリア。矢印で移動、プラスとマイナスで拡大縮小"></canvas>
+      <canvas id="mapCanvas" tabindex="0" aria-label="配布エリア。矢印で移動、プラスとマイナスで拡大縮小、Enterで中央の配布情報を表示"></canvas>
       <div id="mapLegend">
+
         <span style="--fill:#1F5C63">この情報誌</span><span style="--fill:#FFF0A3">ほかの配布エリア</span>
         <span style="--fill:#E9F0DC">配布なし</span><span style="--fill:repeating-linear-gradient(135deg,#1F5C63 0 2px,white 2px 4px)">一部地域のみ</span>
       </div>
+      <details id="checkedLegend" open hidden><summary>凡例</summary><div id="colorList"></div>
+        <small>細い斜線は一部地域のみ・縦縞は複数誌</small>
+      </details>
       <button id="mapList">配布地域</button>
       <div id="mapControls">
         <button id="mapPlus" aria-label="拡大">＋</button><button id="mapMinus" aria-label="縮小">−</button>
         <button id="mapReset">戻す</button><button id="mapJapan">全国</button>
       </div>
-      <div class="mapSource">国土数値情報（行政区域データ）（国土交通省）を加工して作成・2021年1月時点の境界</div>
+      <div class="mapSource">国土数値情報（行政区域データ）（国土交通省）を加工して作成<span class="wideSource">・2021年1月時点の境界</span></div>
     </div>
     <div id="mapPanel" hidden>
-      <div class="panelHead"><b>配布情報</b><button id="mapPanelClose" aria-label="配布情報を閉じる">閉じる</button></div>
+      <div class="panelHead"><b>配布情報</b><button id="grip" aria-label="配布情報の高さを変更"></button><button id="mapPanelClose" aria-label="配布情報を閉じる">閉じる</button></div>
       <div id="mapContent" aria-live="polite"></div>
     </div>
   </div>
@@ -562,8 +688,10 @@ function displayMode(value){
   const position=scrollSource().capture();
   framed=next;
   document.body.classList.toggle('phone',framed);
+  $('checkedLegend').open=!framed&&window.innerWidth>600;
   scrollSource().restore(position);
 }
+$('checkedLegend').open=!(window.innerWidth<=600);
 $('desktop').onclick=()=>displayMode(false);
 $('mobile').onclick=()=>displayMode(true);
 wide?.addEventListener('change',()=>displayMode(mobile));
@@ -571,7 +699,7 @@ wide?.addEventListener('change',()=>displayMode(mobile));
 // フォントや表示幅によって収まらない文字列だけ横幅を調整する。
 // フォント・選択・表示幅の変更後に、折り返す前の文字幅で判定する。
 function arrange(el){
-  if(!el.clientWidth)return;
+  if(!el.clientWidth&&(!el.matches('.stats')||!el.getClientRects().length))return;
   const desktop=$('page').clientWidth>600;
   if(el.matches('.stats')){
     const intro=el.closest('.intro');
@@ -648,17 +776,21 @@ function renderRow(box,e,m,multiple,modelRow,withStart){
   if(e.flags.length)add(row,'div',reviewText(e),'warn');
 }
 function sectionRow(table,text,count){
-  const cell=add(add(table,'tr'),'th',text);
+  const tr=add(table,'tr'),cell=add(tr,'th',text);
   cell.setAttribute('colspan',String(count));
+  return tr;
+}
+function shortTier(tier){
+  return tier.replace('（誌）','').replace('（年間契約）','');
 }
 function rateTable(area,plan,values){
   area.replaceChildren();
   const table=add(add(area,'div',null,'scroll'),'table'),head=add(table,'tr');
-  for(const col of ['サイズ',...tierLabels])add(head,'th',col);
+  for(const col of ['サイズ',...plan.tiers.map(shortTier)])add(head,'th',col);
   let previous;
   plan.columns.forEach((column,i)=>{
     const [size,section]=column.split(' ');
-    if(section&&section!==previous)sectionRow(table,section,6);
+    if(section&&section!==previous)sectionRow(table,section,values.length+1);
     previous=section;
     const tr=add(table,'tr');
     add(tr,'th',size.replace('／対向裏',''));
@@ -714,11 +846,12 @@ function prices(box,editions,used){
     add(head,'span',name+'の料金（'+caption+'）','wideText');
     const shortName=type==='job'?name.replaceAll(' ',''):name;
     add(head,'span',shortName+'（ランク'+plans.rank+'）',type==='job'?'phoneText jobName':'phoneText');
-    if(rows[0][index]!=='設定なし')add(head,'small','税別・1回掲載あたり','phoneText');
+    if(rows[0][index]!=='設定なし')add(head,'small',onDesktop()?'・税別':'税別・1回掲載あたり','phoneText');
     if(rows[0][index]==='設定なし')return add(result,'p','この版では設定なし');
     const list=add(result,'dl');
     rows.forEach((row,i)=>{
-      add(list,'dt',plan.tiers[i]);
+      const tier=plan.tiers[i];
+      add(list,'dt',onDesktop()?shortTier(tier):tier);
       add(list,'dd',row[index].toLocaleString('ja-JP')+'円');
     });
     add(result,'p','1回掲載あたり・税別','small wideText');
@@ -741,6 +874,15 @@ function prices(box,editions,used){
     updateSize();
   }
   for(const d of [regular,jobs])d.ontoggle=()=>{if(d.open)used()};
+  regularLists.push(regular);
+  if(onDesktop()&&singleResult&&!listsClosed)regular.open=true;
+  regular.ontoggle=()=>{
+    if(regular.open&&!singleResult)used();
+    if(regularLists.includes(regular)&&onDesktop()&&regularLists.length===1&&singleResult){
+      listsClosed=!regular.open;
+      try{localStorage.setItem('listsClosed',String(listsClosed))}catch{}
+    }
+  };
   draw(options[0]);
 }
 function card(editions,used){
@@ -753,7 +895,16 @@ function card(editions,used){
   const actions=add(line,'div',null,'mapActions');
   const copy=variants(add(actions,'button'),'日程をコピー','コピー');
   const mapButton=variants(add(actions,'button'),'地図で見る','地図');
-  mapButton.onclick=()=>{used();openMap(editions.map(mediaKey))};
+  const keys=editions.map(mediaKey);
+  mapButton.onclick=()=>{
+    used();
+    if(onDesktop())controller().open(raw(keys),null,true);
+    else openMap(keys);
+  };
+  box.onmouseenter=box.onfocusin=()=>mapUI?.highlight(raw(keys),raw(resultKeys));
+  box.onmouseleave=box.onfocusout=e=>{
+    if(!box.contains(e.relatedTarget)&&!box.matches(':hover,:focus-within'))mapUI?.highlight([]);
+  };
   copy.setAttribute('aria-label','日程をコピー');
   checkbox(line,editions,used);
   const info=add(top,'p');
@@ -863,20 +1014,86 @@ function showMedia(keys){
   resetResults();
   const group=resolveMedia(keys,index,data,today);
   add(out,'h2',headingFor(group));
+  singleResult=true;
+  resultKeys=group.map(mediaKey);
   card(group,()=>{});
   remember(group);
+  directKeys=keys;
+  setResults([group]);
 }
-let mapUI,restoreMap;
-function openMap(keys=[],view){
-  if(!data){restoreMap={open:true,keys,view};return}
-  mapUI??=DistributionMap.create(data,keys=>{
+let mapUI,restoreMap,dockState,returnMap,resultKeys=[],directKeys;
+let singleResult=false,desktopMap=false,listsClosed=false,summaryDirty=false;
+const panelChecks=[],regularLists=[];
+try{listsClosed=localStorage.getItem('listsClosed')==='true'}catch{}
+let colors=[],byKey=new Map(),refreshSummary;
+function updateColors(previous=new Map(colors.flatMap(c=>c.keys.map(k=>[k,c.number])))){
+  colors=assignColors(groupEditions(raw(checked).map(m=>expandMedia(m,data))),previous);
+  byKey=new Map(colors.flatMap(c=>c.keys.map(k=>[k,c])));
+}
+function badge(parent,row){
+  const el=add(parent,'span',String(row.number),'mediaNumber');
+  const ink=labelInk(row.color);
+  const stripe=row.band?'repeating-linear-gradient(135deg,transparent 0 '+(10-row.band)+'px,'+ink+'33 '+(10-row.band)+'px 10px) ':'';
+  el.setAttribute('style','background:'+stripe+row.color+';color:'+ink);
+}
+function onDesktop(){return $('page').clientWidth>=1100}
+function updateWidth(){
+  const next=onDesktop();
+  if(next)$('dock').style?.setProperty('--head',document.querySelector('header').offsetHeight+'px');
+  if(next===desktopMap)return;
+  desktopMap=next;
+  for(const update of priceViews)update();
+  for(const el of regularLists)el.open=next&&singleResult&&!listsClosed;
+  if(data)restoreDock();
+}
+if(window.ResizeObserver){
+  const widths=new ResizeObserver(updateWidth);
+  widths.observe($('page'));
+  widths.observe(document.querySelector('header'));
+}
+function controller(){
+  return mapUI??=DistributionMap.create(data,keys=>{
     showMedia(keys);
     chips();
     out.tabIndex=-1;
     out.focus({preventScroll:true});
     scrollSource().reveal(out);
   });
-  mapUI.open(valid(keys).map(k=>index.get(k)),view);
+}
+function raw(keys){return valid(keys).map(k=>index.get(k))}
+function restoreDock(){
+  const current=mapUI?.snapshot();
+  $('dock').hidden=!onDesktop();
+  if(current?.open&&!current.embedded)return;
+  if($('dock').hidden){
+    if(current?.open){dockState=current;mapUI.close(false)}
+    return;
+  }
+  if(summary){
+    controller().open(raw(checked),dockState,true,true);
+    dockState=null;
+    return;
+  }
+  const state=dockState;
+  dockState=null;
+  controller().open(raw(state?.keys??resultKeys),state,true,state?.overview??true);
+}
+function setResults(groups){
+  desktopMap=onDesktop();
+  singleResult=groups.length===1;
+  resultKeys=groups.flat().map(mediaKey);
+  dockState=null;
+  restoreDock();
+}
+$('enlarge').onclick=()=>{
+  const state=mapUI.snapshot();
+  openMap(state.keys,state);
+};
+function openMap(keys=[],state){
+  if(!data){restoreMap={open:true,keys,...state};return}
+  const current=mapUI?.snapshot();
+  if(current?.open&&current.embedded&&!dockState)dockState=current;
+  controller().open(raw(keys),state,false,!!state?.overview);
 }
 $('mapDesktop').onclick=$('mapMobile').onclick=()=>openMap();
 function chips(){
@@ -896,7 +1113,7 @@ function chips(){
     input.focus();
   };
 }
-function checkbox(parent,group,used){
+function checkbox(parent,group,used,registry=checks){
   const keys=group.map(mediaKey),label=add(parent,'label',null,'check');
   const field=add(label,'input'),caption=add(label,'span'),notice=add(parent,'small');
   notice.setAttribute('role','status');
@@ -905,11 +1122,12 @@ function checkbox(parent,group,used){
     field.checked=keys.every(k=>checked.includes(k));
     field.indeterminate=!field.checked&&keys.some(k=>checked.includes(k));
     const full=field.checked?'追加済み':keys.length>1?'全部の版を追加':'まとめに追加';
-    variants(caption,full,field.checked?'追加済み':'追加');
+    if(registry===panelChecks)caption.textContent=field.checked?'追加済み':keys.length>1?'全部追加':'追加';
+    else variants(caption,full,field.checked?'追加済み':'追加');
     field.setAttribute('aria-label',headingFor(group)+' '+full);
     notice.textContent='';
   }
-  checks.push(sync);
+  registry.push(sync);
   sync();
   field.onchange=()=>{
     used();
@@ -922,20 +1140,29 @@ function checkbox(parent,group,used){
     changeChecked(next);
   };
 }
+let undoColors;
 function changeChecked(next,allowUndo=false){
   clearTimeout(undoTimer);
+  const previous=next===undo?undoColors:undefined;
+  undoColors=allowUndo?new Map(colors.flatMap(c=>c.keys.map(k=>[k,c.number]))):null;
   undo=allowUndo?checked:null;
   checked=next;
+  updateColors(previous);
   if(undo)undoTimer=setTimeout(()=>{undo=null;showBar()},6000);
   persist('checkedMedia',checked);
-  checks.forEach(sync=>sync());
+  [...checks,...panelChecks].forEach(sync=>sync());
   showBar();
-  if(summary){
+  const map=mapUI?.snapshot();
+  if(summary&&map?.open&&!map.embedded)summaryDirty=true;
+  else if(summary&&checked.length&&map?.open&&map.panel)refreshSummary();
+  else if(summary){
     if(checked.length)showSummary();
     else back();
   }
 }
 function showBar(){
+  const mapping=mapUI?.snapshot().open;
+  mapUI?.sync(colors);
   bar.hidden=!checked.length&&!undo;
   document.body?.classList.toggle('selected',!bar.hidden);
   bar.replaceChildren();
@@ -944,20 +1171,80 @@ function showBar(){
     add(bar,'button','元に戻す').onclick=()=>changeChecked(undo);
   }else if(checked.length){
     add(bar,'b',checked.length+'誌を選択中');
-    if(!summary)add(bar,'button','まとめを見る').onclick=showSummary;
+    if(!summary)add(bar,'button',mapping?'まとめて見る':'まとめを見る').onclick=()=>{
+      if(mapping){
+        returnMap=mapUI.snapshot();
+        mapUI.close(false);
+      }
+      showSummary();
+    };
     add(bar,'button','全部外す').onclick=()=>changeChecked([],true);
   }
 }
+function resumePage(){
+  if(summary&&summaryDirty){
+    if(checked.length)showSummary();
+    else back();
+  }else restoreDock();
+}
 function back(){
   summary=false;
+  dockState=null;
   showBar();
+  refreshSummary=null;
   bundle.hidden=true;
   out.hidden=false;
   release();
   bundle.replaceChildren();
   out.tabIndex=-1;
   out.focus({preventScroll:true});
+  const state=returnMap;
+  returnMap=null;
+  if(state?.embedded)dockState=state;
+  restoreDock();
   scrollSource().restore(returnPosition);
+  if(state&&(!state.embedded||!onDesktop()))openMap(state.keys,state);
+}
+function mapSection(section,members,entries){
+  const group=resolveMedia(members.map(mediaKey),index,data,today);
+  const m=group[0],line=add(section,'div',null,'line');
+  const marker=add(line,'span');
+  function syncMarker(){
+    marker.replaceChildren();
+    const row=members.map(m=>byKey.get(mediaKey(m))).find(Boolean);
+    marker.hidden=!row;
+    if(row)badge(marker,row);
+  }
+  panelChecks.push(syncMarker);
+  syncMarker();
+  add(line,'b',headingFor(group));
+  add(line,'span',currentKind(m),'tag');
+  const check=(parent,items)=>checkbox(parent,items,()=>{remember(items);chips()},panelChecks);
+  check(line,group);
+  add(section,'p',group.reduce((n,v)=>n+v.copies,0).toLocaleString('ja-JP')+'部・'+m.frequency);
+  const partial=entries.filter(e=>members.includes(e.m)&&e.area.partial);
+  if(partial.length)add(section,'p','一部地域のみ　'+[...new Set(partial.map(e=>e.area.note).filter(Boolean))].join('、'));
+  if(group.length>1){
+    add(section,'p','版ごとの境目は地図では分かりません');
+    const editions=add(section,'details');
+    add(editions,'summary',group.length+'版を選ぶ');
+    for(const v of group){
+      const row=add(editions,'div',null,'line');
+      add(row,'span',editionName(v));
+      check(row,[v]);
+    }
+  }
+  const model=scheduleTable(m,today);
+  const multi=model.headers[0]==='区分'&&m.months.length>1;
+  if(multi)for(const row of model.rows.slice(1+m.months[0].rows.length))row.later=true;
+  renderTable(section,model);
+  if(multi){
+    const more=add(section,'details',null,'moreMonths');
+    add(more,'summary','3か月分を見る');
+    more.ontoggle=()=>{
+      for(const row of section.querySelectorAll('.later'))row.hidden=!more.open;
+    };
+  }
 }
 function renderTable(box,model){
   if(model.notice)return add(box,'p',model.notice,'small');
@@ -965,10 +1252,10 @@ function renderTable(box,model){
   const table=add(box,'table',null,'compact'),header=add(table,'tr');
   for(const title of model.headers)add(header,'th',title);
   for(const row of model.rows){
-    if(row.section)sectionRow(table,row.section,model.headers.length);
-    else{
-      const tr=add(table,'tr');
-      row.cells.forEach((text,i)=>add(tr,'td',text,row.expired&&i===1?'expired':''));
+    const tr=row.section?sectionRow(table,row.section,model.headers.length):add(table,'tr');
+    if(row.later){tr.className='later';tr.hidden=true}
+    if(!row.section){
+      row.cells.forEach((text,i)=>add(tr,'td',text,row.expired&&i===1?'expired':row.soon?.[i]?'soon':''));
     }
   }
   for(const note of model.notes)add(box,'p',note,'small');
@@ -976,7 +1263,10 @@ function renderTable(box,model){
 }
 function showSummary(){
   if(!summary)returnPosition=scrollSource().capture();
+  summaryDirty=false;
   summary=true;
+  dockState=null;
+  restoreDock();
   showBar();
   out.hidden=true;
   bundle.hidden=false;
@@ -984,13 +1274,17 @@ function showSummary(){
   bundle.replaceChildren();
   const title=add(bundle,'h2','まとめ　'+checked.length+'誌');
   title.tabIndex=-1;
-  variants(add(bundle,'button'),'検索結果に戻る','戻る').onclick=back;
+  if(returnMap)add(bundle,'button','地図に戻る').onclick=back;
+  else variants(add(bundle,'button'),'検索結果に戻る','戻る').onclick=back;
+  add(bundle,'button','地図で見る','summaryMap').onclick=()=>openMap(checked,{overview:true});
   const items=add(bundle,'div',null,'price-size');
   const picker=sizePicker(items,render);
   const generate=add(items,'button','画像で保存','primary');
   const preview=add(items,'div',null,'preview'),body=add(bundle,'div',null,'summaryCards');
   let groups;
+  refreshSummary=render;
   function render(){
+    title.textContent="まとめ　"+checked.length+"誌";
     release();
     generate.disabled=false;
     generate.textContent='画像で保存';
@@ -1002,6 +1296,13 @@ function showSummary(){
     for(const g of groups){
       const box=add(body,'article');
       const heading=add(box,'div',null,'line heading');
+      const row=byKey.get(g.editions[0].key);
+      badge(heading,row);
+      box.tabIndex=0;
+      box.onmouseenter=box.onfocusin=()=>mapUI?.highlight(raw(row.keys));
+      box.onmouseleave=box.onfocusout=e=>{
+        if(!box.contains(e.relatedTarget)&&!box.matches(':hover,:focus-within'))mapUI?.highlight([]);
+      };
       add(heading,'h3',g.heading);
       add(heading,'span',g.kind,'tag');
       layout?.observe(heading.querySelector('h3'));
@@ -1096,9 +1397,13 @@ async function makePreview(button,preview,groups){
   }
 }
 function resetResults(){
+  directKeys=returnMap=null;
+  regularLists.length=0;
+  if(mapUI?.snapshot().open)mapUI.close(false);
   summary=false;
   showBar();
   release();
+  refreshSummary=null;
   bundle.hidden=true;
   bundle.replaceChildren();
   out.hidden=false;
@@ -1111,7 +1416,7 @@ function run(restoring=false){
   try{localStorage.setItem('lastQuery',q)}catch{}
   if(!data)return;
   resetResults();
-  if(!q){chips();return}
+  if(!q){chips();setResults([]);return}
   const r=search(q,data,today);
   if(r.results.length)add(out,'h2',r.title+(r.address?'に届く情報誌 ':' の検索結果 ')+r.results.length+'誌');
   if(r.notice)add(out,'p',r.notice);
@@ -1119,6 +1424,7 @@ function run(restoring=false){
   const groups=r.groups||[];
   if(!restoring&&groups.length<=3)groups.slice().reverse().forEach(remember);
   chips();
+  setResults(groups);
   for(const group of groups)card(group,()=>{
     if(groups.length>3){remember(group);chips()}
   });
@@ -1144,11 +1450,23 @@ fetch('data.json').then(r=>r.json()).then(d=>{
     if(historyItems.length===10)break;
   }
   showBar();
-  run(true);
-  if(restoreSummary&&checked.length)showSummary();
-  if(restoreMap?.open)openMap(restoreMap.keys,restoreMap.view);
+  restorePage();
 }).catch(()=>{out.textContent='日程を読み込めませんでした。ページを再読み込みしてください。'});
-window.claude?.hot?.snapshot(()=>({q,priceSize,summary,mobile,map:mapUI?.snapshot()??restoreMap??{open:false}}));
+let pending;
+function restorePage(){
+  const state=pending;
+  updateColors(new Map(state?.colorSlots||[]));
+  if(valid(state?.directKeys).length){showMedia(valid(state.directKeys));chips()}
+  else run(true);
+  dockState=state?.dockState;
+  returnMap=state?.returnMap;
+  if(restoreSummary&&checked.length)showSummary();
+  if(restoreMap?.open){
+    if(restoreMap.embedded){dockState=restoreMap;restoreDock()}
+    else openMap(restoreMap.keys,restoreMap);
+  }
+}
+window.claude?.hot?.snapshot(()=>({colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
 window.claude?.hot?.ready(state=>{
   displayMode(state?.mobile===true);
   if(typeof state?.priceSize==='string'){
@@ -1156,10 +1474,11 @@ window.claude?.hot?.ready(state=>{
     else priceSize=state.priceSize;
   }
   restoreSummary=state?.summary===true;
-  if(typeof state?.q==='string'){input.value=state.q;run(true)}
-  if(data&&restoreSummary&&checked.length)showSummary();
+  pending=state;
+  if(typeof state?.listsClosed==='boolean')listsClosed=state.listsClosed;
+  if(typeof state?.q==='string')input.value=q=state.q;
   restoreMap=state?.map;
-  if(data&&restoreMap?.open)openMap(restoreMap.keys,restoreMap.view);
+  if(data)restorePage();
 });
 </script>
 </body>
