@@ -409,7 +409,69 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   #results:has(.tabular) .band .lists details+details summary{top:0;left:50%}
 }
 </style>
+<style>
+.mapActions{display:flex;gap:6px;grid-area:2/2}
+#mapMobile{display:none}
+@container(max-width:600px){
+  form #mapDesktop{display:none}
+  .tools{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:6px}
+  #mapMobile{display:block;height:34px;padding:0 6px}
+  #version{grid-column:1/-1}
+  #recent,#examples{min-width:0}
+  .intro .mapActions button{padding-inline:5px}
+}
+@container(width > 600px){
+  .mapActions{grid-area:4/1}
+  form #mapDesktop{font-size:13px;padding:0 9px}
+}
+@container(600px < width < 1100px){
+  .mapActions{grid-area:1/3}
+}
+@container(width >= 1100px){
+  .intro{column-gap:6px}
+  .intro .mapActions button,.intro .check{font-size:12px;font-feature-settings:"palt";letter-spacing:-.04em}
+  .intro .mapActions button{padding-inline:3px}
+  .intro .check{gap:2px}
+}
+.mapping,.mapping body,.mapping .phone #viewport{overflow:hidden;overscroll-behavior:none}
+#mapLayer{position:fixed;inset:0;z-index:10;background:var(--paper);display:flex;flex-direction:column;font-size:14px}
+#mapLayer button{font-size:13px;min-height:32px;padding:0 9px;white-space:nowrap}
+#mapHead,.panelHead{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px;flex:none}
+#mapHead{height:44px;background:light-dark(#FFF6B8,#183f45);font-weight:900}
+#mapTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+#mapStatus{margin:auto}
+#mapStatus button,#mapContent button+button{margin-left:6px}
+#mapBody{flex:1;min-height:0;display:flex}
+#mapSurface{position:relative;flex:1;min-width:0;min-height:0;background:#D9EEF6;color:#143f44;overflow:hidden}
+#mapCanvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}
+#mapCanvas:active{cursor:grabbing}
+#mapCanvas:focus-visible{outline-offset:-3px}
+#mapLegend,.mapSource{position:absolute;left:6px;background:#fffffff2;border-radius:6px;pointer-events:none;line-height:1.35}
+#mapLegend{top:6px;display:grid;grid-template-columns:auto auto;font-size:12px;gap:3px 8px;padding:5px}
+#mapLegend span:before{content:"";display:inline-block;width:10px;height:10px;border:1px solid #7C9A9D;vertical-align:-1px;margin-right:3px;background:var(--fill)}
+.mapSource{bottom:6px;font-size:11px;padding:2px 4px;max-width:calc(100% - 64px)}
+#mapControls{position:absolute;right:7px;bottom:7px;display:grid;gap:6px}
+#mapSurface button{background:white;color:#143f44}
+#mapControls button{width:40px;height:40px;padding:0;border-radius:10px;font-size:12px}
+#mapControls button:nth-child(-n+2){font-size:20px}
+#mapList{position:absolute;top:58px;left:6px}
+#mapPanel{width:320px;display:flex;flex-direction:column;min-height:0}
+.panelHead{background:var(--soft);min-height:42px}
+#mapContent{padding:8px 12px;overflow:auto;overscroll-behavior:contain}
+#mapContent strong{font-size:16px;display:block}
+#mapContent section{padding:8px 0;border-top:1px solid var(--line)}
+#mapContent p{margin:3px 0;font-size:13px}
+.mapList{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#mapContent .mapList button{margin:0}
+@container(max-width:600px){
+  #mapBody{flex-direction:column}
+  #mapPanel{width:100%;max-height:45%}
+  .panelHead{position:relative}
+  .panelHead:before{content:"";position:absolute;left:calc(50% - 18px);top:5px;width:36px;height:4px;border-radius:4px;background:var(--ink)}
+}
+</style>
 <script src="search.js"></script>
+<script src="map.js"></script>
 <script src="export.js"></script>
 </head>
 <body>
@@ -421,8 +483,8 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 <header><div class="wrap">
 <h1>全国の<wbr>ハッピーメディアを<wbr>検索する</h1>
 <p class="lead">住所から該当情報誌、発行スケジュール、料金が調べられます</p>
-<form><input id="q" type="search" aria-label="住所または媒体名" placeholder="住所または媒体名" autocomplete="off"><button>調べる</button></form>
-<div class="tools"><div class="choices" id="examples"></div>
+<form><input id="q" type="search" aria-label="住所または媒体名" placeholder="住所または媒体名" autocomplete="off"><button>調べる</button><button type="button" id="mapDesktop">地図から探す</button></form>
+<div class="tools"><button id="mapMobile">地図から探す</button><div class="choices" id="examples"></div>
 <section id="recent" hidden></section>
 <small id="version"></small></div>
 </div></header>
@@ -430,6 +492,29 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 <main id="bundle" hidden></main>
 </div></div>
 <div id="bar" hidden></div>
+<div id="mapLayer" role="dialog" aria-modal="true" aria-label="配布エリアの地図" hidden>
+  <div id="mapHead"><span id="mapTitle"></span><button id="mapClose">閉じる</button></div>
+  <div id="mapStatus" role="status"></div>
+  <div id="mapBody" hidden>
+    <div id="mapSurface">
+      <canvas id="mapCanvas" tabindex="0" aria-label="配布エリア。矢印で移動、プラスとマイナスで拡大縮小"></canvas>
+      <div id="mapLegend">
+        <span style="--fill:#1F5C63">この情報誌</span><span style="--fill:#FFF0A3">ほかの配布エリア</span>
+        <span style="--fill:#E9F0DC">配布なし</span><span style="--fill:repeating-linear-gradient(135deg,#1F5C63 0 2px,white 2px 4px)">一部地域のみ</span>
+      </div>
+      <button id="mapList">配布地域</button>
+      <div id="mapControls">
+        <button id="mapPlus" aria-label="拡大">＋</button><button id="mapMinus" aria-label="縮小">−</button>
+        <button id="mapReset">戻す</button><button id="mapJapan">全国</button>
+      </div>
+      <div class="mapSource">国土数値情報（行政区域データ）（国土交通省）を加工して作成・2021年1月時点の境界</div>
+    </div>
+    <div id="mapPanel" hidden>
+      <div class="panelHead"><b>配布情報</b><button id="mapPanelClose" aria-label="配布情報を閉じる">閉じる</button></div>
+      <div id="mapContent" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
 </div>
 <script>
 'use strict';
@@ -665,7 +750,10 @@ function card(editions,used){
   const information=add(box,'div',null,'information');
   const top=add(information,'div',null,'intro'),line=add(top,'div',null,'line');
   add(line,'h3',heading);
-  const copy=variants(add(line,'button'),'日程をコピー','コピー');
+  const actions=add(line,'div',null,'mapActions');
+  const copy=variants(add(actions,'button'),'日程をコピー','コピー');
+  const mapButton=variants(add(actions,'button'),'地図で見る','地図');
+  mapButton.onclick=()=>{used();openMap(editions.map(mediaKey))};
   copy.setAttribute('aria-label','日程をコピー');
   checkbox(line,editions,used);
   const info=add(top,'p');
@@ -771,6 +859,26 @@ function remember(group){
   historyItems=[keys,...historyItems.filter(item=>JSON.stringify(item)!==JSON.stringify(keys))].slice(0,10);
   persist('recentMedia',historyItems);
 }
+function showMedia(keys){
+  resetResults();
+  const group=resolveMedia(keys,index,data,today);
+  add(out,'h2',headingFor(group));
+  card(group,()=>{});
+  remember(group);
+}
+let mapUI,restoreMap;
+function openMap(keys=[],view){
+  if(!data){restoreMap={open:true,keys,view};return}
+  mapUI??=DistributionMap.create(data,keys=>{
+    showMedia(keys);
+    chips();
+    out.tabIndex=-1;
+    out.focus({preventScroll:true});
+    scrollSource().reveal(out);
+  });
+  mapUI.open(valid(keys).map(k=>index.get(k)),view);
+}
+$('mapDesktop').onclick=$('mapMobile').onclick=()=>openMap();
 function chips(){
   recent.replaceChildren();
   recent.hidden=!historyItems.length;
@@ -779,13 +887,7 @@ function chips(){
   const list=add(recent,'div',null,'choices');
   for(const keys of historyItems){
     const heading=headingFor(keys.map(k=>index.get(k)));
-    add(list,'button',heading).onclick=()=>{
-      resetResults();
-      const group=resolveMedia(keys,index,data,today);
-      add(out,'h2',heading);
-      card(group,()=>{});
-      remember(group);
-    };
+    add(list,'button',heading).onclick=()=>showMedia(keys);
   }
   add(list,'button','履歴を消す').onclick=()=>{
     historyItems=[];
@@ -911,6 +1013,9 @@ function showSummary(){
           short.setAttribute('aria-label',v.name);
         }
         add(line,'b',v.copies,'wideText');
+        const mapButton=add(line,'button','地図');
+        mapButton.setAttribute('aria-label',v.name+'の地図');
+        mapButton.onclick=()=>openMap([v.key]);
         const remove=add(line,'button','外す');
         remove.setAttribute('aria-label',v.name+'を外す');
         remove.onclick=()=>changeChecked(checked.filter(k=>k!==v.key));
@@ -1041,8 +1146,9 @@ fetch('data.json').then(r=>r.json()).then(d=>{
   showBar();
   run(true);
   if(restoreSummary&&checked.length)showSummary();
+  if(restoreMap?.open)openMap(restoreMap.keys,restoreMap.view);
 }).catch(()=>{out.textContent='日程を読み込めませんでした。ページを再読み込みしてください。'});
-window.claude?.hot?.snapshot(()=>({q,priceSize,summary,mobile}));
+window.claude?.hot?.snapshot(()=>({q,priceSize,summary,mobile,map:mapUI?.snapshot()??restoreMap??{open:false}}));
 window.claude?.hot?.ready(state=>{
   displayMode(state?.mobile===true);
   if(typeof state?.priceSize==='string'){
@@ -1052,6 +1158,8 @@ window.claude?.hot?.ready(state=>{
   restoreSummary=state?.summary===true;
   if(typeof state?.q==='string'){input.value=state.q;run(true)}
   if(data&&restoreSummary&&checked.length)showSummary();
+  restoreMap=state?.map;
+  if(data&&restoreMap?.open)openMap(restoreMap.keys,restoreMap.view);
 });
 </script>
 </body>

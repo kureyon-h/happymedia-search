@@ -3,6 +3,7 @@
 !/.gitignore
 !/README.md
 !/build.py
+!/build_map.py
 !/config/
 !/site/
 !/tests/

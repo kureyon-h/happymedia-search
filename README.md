@@ -16,4 +16,6 @@ python -I -B -X utf8 tests/run.py
 
 元のExcelとPDFはこのリポジトリに含めない。
 
+地図は国土数値情報（行政区域データ）（国土交通省）を加工して作成した2021年1月時点の境界を使う。加工済みのTopoJSONを `data/source/geo/N03-21_210101.json` に置き、`python -I -B -X utf8 build_map.py` で全配布地域との照合後に `site/map.json` を生成する。媒体と地域の対応は `site/map.js` が地図を開いたときに組み立てる。
+
 公開先: https://kureyon-h.github.io/happymedia-search/ （main に push すると `site/` が自動で反映される）
