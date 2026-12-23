@@ -97,29 +97,20 @@ async function main(){
   }
   const sample=await boot();
   sample.search('千葉県船橋市');
-  const editions=sample.results.all('div').filter(el=>el.className==='edition');
-  assert.equal(editions.length,8);
-  const band=sample.results.all('article')[0];
-  assert.equal(band.className,'band tabular');
+  const cards=sample.results.all('article');
+  assert.equal(cards.length,8);
+  assert.equal(sample.results.all('div').filter(el=>el.className==='edition').length,0);
   const child=(node,name)=>node.children.find(e=>e.className===name);
-  const info=child(band,'information');
-  assert.deepEqual(child(info,'editions').children,editions);
-  assert.equal(child(child(band,'schedule'),'grid').children.length,3);
-  assert.ok(child(band,'rates'));
-  assert.equal(child(band,'lists').all('details').length,2);
-  const areas=sample.results.all('details').find(el=>el.className==='phoneText areas');
-  assert.equal(areas.all('summary')[0].textContent,'配布地域を見る');
-  for(const edition of editions){
-    const [full,short]=edition.all('b');
-    assert.equal(short.textContent,full.textContent.replace(/^ちいき新聞/,''));
-    assert.equal(short['aria-label'],full.textContent);
-    assert.ok(areas.all('p').some(p=>p.textContent.startsWith(short.textContent+'　')));
-    assert.equal(edition.all('input')[0]['aria-label'],full.textContent+' まとめに追加');
+  for(const band of cards){
+    assert.equal(band.className,'band tabular');
+    assert.match(band.all('h3')[0].textContent,/^ちいき新聞.+版$/);
+    assert.equal(child(child(band,'schedule'),'grid').children.length,3);
+    assert.ok(child(band,'rates'));
+    assert.equal(child(band,'lists').all('details').length,2);
+    assert.equal(band.all('input').length,1);
   }
-  sample.search('ちいき新聞');
-  assert.ok(sample.results.all('div').some(e=>e.className==='editions many'&&e.children.length>8));
   sample.search('くれよん');
-  assert.equal(sample.results.all('article').length,4);
+  assert.equal(sample.results.all('article').length,6);
   for(const card of sample.results.all('article')){
     assert.equal(card.className,'band');
     assert.ok(child(card,'rates'));
@@ -133,7 +124,8 @@ async function main(){
   assert.equal(history().length,2);
   const details=ui.results.all('details').find(d=>d.all('table').length);
   details.open=true;details.ontoggle();
-  assert.equal(history()[0].length,3);
+  assert.equal(history()[0].length,1);
+  assert.equal(history().length,3);
   const chip=ui.recent.all('button')[2];
   chip.onclick();
   assert.equal(ui.q.value,'くれよん');
@@ -150,7 +142,7 @@ async function main(){
   ui=await boot(saved);
   assert.equal(saved.recentMedia,before);
   button(ui.bar,'まとめを見る').onclick();
-  assert.equal(ui.bundle.all('article').length,3);
+  assert.equal(ui.bundle.all('article').length,4);
   assert.deepEqual(child(ui.bundle,'summaryCards').children,ui.bundle.all('article'));
   assert.ok(child(child(ui.bundle,'price-size'),'preview'));
   assert.equal(ui.bundle.all('h2')[0].textContent,'まとめ　4誌');
@@ -192,22 +184,23 @@ async function main(){
   ui=await boot();
   ui.search('千葉県船橋市');
   const boxes=ui.results.all('input');
-  check(boxes[0]);
-  assert.equal(boxes.length,9);
+  assert.equal(boxes.length,8);
+  for(const box of boxes)check(box);
   assert.ok(boxes.every(b=>b.checked));
   boxes[2].checked=false;
   boxes[2].onchange();
-  assert.ok(boxes[0].indeterminate);
   button(ui.bar,'まとめを見る').onclick();
-  assert.equal(ui.bundle.all('article').length,1);
-  assert.equal(ui.bundle.all('table').length,1);
+  assert.equal(ui.bundle.all('article').length,7);
+  assert.equal(ui.bundle.all('table').length,7);
   assert.equal(ui.bundle.all('button').filter(b=>b.textContent==='外す').length,7);
   button(ui.bundle,'外す').onclick();
   assert.match(ui.bundle.innerText,/まとめ　6誌/);
+  ui=await boot({recentMedia:JSON.stringify([['愛知県|くれよん江南・大口・扶桑版','愛知県|くれよん岩倉・北名古屋版']])});
+  assert.ok(button(ui.recent,'くれよん江南・大口・扶桑版')&&button(ui.recent,'くれよん岩倉・北名古屋版'));
   ui=await boot({checkedMedia:JSON.stringify(['gone',...keys.slice(0,50)])});
   ui.search(media.at(-1).name);check(ui.results.all('input')[0]);
   assert.match(ui.results.innerText,/50誌まで/);
-  console.log('Node OK: 履歴・破損値・4誌3組・料金・hot・復元・50誌上限');
+  console.log('Node OK: 履歴・破損値・4誌4枠・料金・hot・復元・50誌上限');
   ui=await boot({priceSize:'ad:本文1P',checkedMedia:JSON.stringify(['愛知県|くれよん一宮・稲沢版'])});
   button(ui.bar,'まとめを見る').onclick();
   assert.equal(button(ui.bar,'まとめを見る'),undefined);

@@ -18,17 +18,9 @@ function expandMedia(m,data) {
 function seriesName(m) {
   return m.name.match(/^(ちいき新聞|くれよん|ARIFT|ぱど|ふりっぱー|mydo|フリモＵＰ|びわこと)/)?.[1];
 }
+// 版はまとめず、1誌ずつ表示する。
 function groupEditions(results) {
-  const groups=new Map();
-  for(const m of results){
-    const series=seriesName(m);
-    const multiple=new Set(m.issues.map(e=>e.label)).size>1;
-    const dates=m.issues.map(({label,...e})=>multiple?{label,...e}:e);
-    const key=series&&dates.length?JSON.stringify([series,m.kind,dates]):m.name;
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push(m);
-  }
-  return [...groups.values()];
+  return results.map(m=>[m]);
 }
 const mediaPalette=['#1F5C63','#E07A5F','#3D6FB6','#8A5BA6','#5B9A3C','#C2477F','#B7791F','#2AA5A0','#7A4B32','#6B7280'];
 function labelInk(color){

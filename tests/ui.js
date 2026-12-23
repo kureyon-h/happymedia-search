@@ -38,13 +38,13 @@ setImmediate(async()=>{
   assert.match(run('古河市'),/校了日（データ入稿締切）/);
   assert.equal(saved.lastQuery,'古河市');
   assert.match(run('千葉県船橋市'),/千葉県船橋市に届く情報誌 8誌/);
-  assert.match(out.innerText,/ちいき新聞（8版）/);
+  assert.doesNotMatch(out.innerText,/（\d+版）/);
+  assert.match(out.innerText,/ちいき新聞船橋東版/);
   assert.match(out.innerText,/校了日（データ入稿締切）/);
-  assert.equal(out.all('article').length,1);
-  assert.equal(out.all('h4').length,3);
-  assert.equal(out.all('div').filter(e=>e.className==='edition').length,8);
+  assert.equal(out.all('article').length,8);
+  assert.equal(out.all('h4').length,24);
   assert.doesNotMatch(out.innerText,/料金は担当者に確認/);
-  assert.equal(out.all('table').length,2);
+  assert.equal(out.all('table').length,16);
   assert.match(run('ARIFT仙台北版'),/2営業日前/);
   assert.doesNotMatch(out.innerText,/17:00|12:00/);
   assert.match(out.innerText,/料金は担当者に確認/);
@@ -64,9 +64,8 @@ setImmediate(async()=>{
     el.onchange();
   }
   run('くれよん');
-  assert.equal(out.all('article').length,4);
-  select(2);
-  assert.match(out.all('article')[0].innerText,/ランクC：65,000部以上/);
+  assert.equal(out.all('article').length,6);
+  assert.match(out.all('article').find(a=>a.all('h3')[0].textContent.includes('清須')).innerText,/ランクC：65,000部以上/);
   run('かにさんくらぶ');
   select(1);
   assert.equal(out.all('td').filter(e=>e.textContent==='設定なし').length,15);
@@ -96,10 +95,8 @@ setImmediate(async()=>{
     Object.values(options).forEach((rank,i)=>{select(i);checkTables(out,rank)});
   }
   run('くれよん');
-  for(const [i,rank] of ['D','D','C'].entries()){
-    select(i);
-    checkTables(out.all('article')[0],rank);
-  }
+  for(const [name,rank] of [['一宮','A'],['江南','D'],['岩倉','D'],['清須','C'],['海部','D'],['西区','C']])
+    checkTables(out.all('article').find(a=>a.all('h3')[0].textContent.startsWith('くれよん'+name)),rank);
   const times=/(?:17|12)[:：]00|記載なし/;
   let copied;
   ctx.navigator.clipboard={writeText:async text=>{copied=text}};

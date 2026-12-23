@@ -81,9 +81,9 @@ for(const [prefix,ranks] of Object.entries(data.prices.editionRanks)){
   const v=data.media.find(m=>m.name.startsWith(prefix));
   assert.deepEqual(priceOptions(v,data.prices).map(o=>[o.label,o.rank]),Object.entries(ranks));
 }
-assert.equal(f.groups.length,1);
-assert.equal(f.groups[0].length,8);
+assert.equal(f.groups.length,8);
+assert.ok(f.groups.every(g=>g.length===1));
 const changed=structuredClone(f.results[0]);
 changed.issues[0].close='2026-09-17';
 assert.equal(groupEditions([changed,f.results[1]]).length,2);
-console.log('Node OK: 2027年料金・6誌のランク・版切替・同一日程の集約');
+console.log('Node OK: 2027年料金・6誌のランク・版切替・1誌ずつの表示');

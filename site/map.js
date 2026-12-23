@@ -489,6 +489,8 @@ const DistributionMap=(()=>{
         const groups=groupEditions(media.map(m=>expandMedia(m,data)));
         add(content,'strong',geo.shapes[id].name+'　'+groups.length+'誌');
         if(!groups.length)add(content,'p','配布されている情報誌はありません');
+        const series=media.map(seriesName).filter(Boolean);
+        if(new Set(series).size<series.length)add(content,'p','町名までは判別できないため、どの版が届くかは要確認','small');
         for(const editions of groups)describe(editions,entries);
         if(group.length)areaList();
         content.scrollTop=0;
