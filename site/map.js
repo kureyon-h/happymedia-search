@@ -315,7 +315,11 @@ const DistributionMap=(()=>{
       }
     }
     function redraw(){
-      if(!frame&&!layer.hidden&&geo&&view)frame=requestAnimationFrame(draw);
+      if(frame||layer.hidden||!geo||!view)return;
+      const token=generation;
+      frame=requestAnimationFrame(now=>{
+        if(token===generation)draw(now);
+      });
     }
     function draw(now){
       frame=0;
@@ -337,7 +341,7 @@ const DistributionMap=(()=>{
     }
     const bounded=v=>limit(v,geo.world,w,h);
     function resize(){
-      if(layer.hidden||!geo)return;
+      if(layer.hidden||!geo||(!autoBox&&!view))return;
       w=canvas.clientWidth||1;
       h=canvas.clientHeight||1;
       dpr=Math.min(devicePixelRatio||1,2);
@@ -646,7 +650,8 @@ const DistributionMap=(()=>{
     }
     return {open,close,sync,
       highlight(items,results=[]){if(embedded){hover=items;others=results;redraw()}},
-      snapshot:()=>({open:!layer.hidden,embedded,overview,keys:group.map(mediaKey),view,active,sheet,
+      // 復元時に移動途中の全国表示で止めず、最後に指定された範囲を使う。
+      snapshot:()=>({open:!layer.hidden,embedded,overview,keys:group.map(mediaKey),view:animation?.to??view,active,sheet,
         panel:!panel.hidden,scroll:content.scrollTop,
         details:Array.from(content.querySelectorAll?.('details')||[],el=>el.open)})};
   }

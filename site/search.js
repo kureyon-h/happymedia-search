@@ -178,10 +178,68 @@ function rankCaption(rank,p){
 }
 const tierLabels=['1回','3〜5回','6〜8回','9〜11回','12回以上'];
 const tierNote='※回数は掲載誌数にも換算できます。12回以上は年間契約';
-function priceTable(group,data,size){
+function vcOptions(name,data){
+  const options=[];
+  for(const source of data.vcPrices||[]){
+    if(!source.media.includes(name))continue;
+    const variants=new Map();
+    source.tables.forEach((table,i)=>{
+      let label=name;
+      if(name.startsWith('ふりっぱー'))label=table.group;
+      else if(name==='月刊セトナミ')label=['デザイン有','デザイン無'][i];
+      else if(source.media.length===1&&table.editions.length)label=table.editions[0];
+      else if(table.editions.length&&!table.editions.some(e=>name.includes(e)))return;
+      if(!variants.has(label))variants.set(label,{name,label,source,tables:[]});
+      variants.get(label).tables.push(table);
+    });
+    options.push(...variants.values());
+  }
+  return options.sort((a,b)=>Number(name.endsWith(b.label))-Number(name.endsWith(a.label)));
+}
+function vcKey(option,table,row){
+  if(row.common){
+    const first=option.tables.find(t=>t.kind===table.kind&&t.rows.some(r=>r.common===row.common));
+    if(first===table)return table.kind+':'+row.common;
+  }
+  return JSON.stringify([option.name,option.label,table.kind,table.group,row.size]);
+}
+function vcAmount(value){
+  return value==null?'設定なし':value.toLocaleString('ja-JP');
+}
+function vcMatch(option,key){
+  for(const table of option.tables){
+    const row=table.rows.find(r=>vcKey(option,table,r)===key);
+    if(row)return {row,table};
+  }
+}
+const noSize='この媒体に同じサイズの料金はありません';
+function priceTable(group,data,size,choices){
   if(!size)return null;
+  const key=size.key??size.type+':'+(size.type==='job'?data.machijob:data.prices).columns[size.index];
+  const sections=[];
+  for(const {name} of group){
+    const variants=vcOptions(name,data);
+    if(!variants.length)continue;
+    const option=variants.find(v=>v.label===choices?.get(name))||variants[0];
+    const match=vcMatch(option,size.preferred||key)||vcMatch(option,key);
+    const prefix=group.length>1||variants.length>1?option.label+'　':'';
+    if(!match){sections.push({notice:noSize});continue}
+    const {row,table}=match;
+    sections.push({title:prefix+row.size+'・'+option.source.tax+'（円）',headers:table.tiers,
+      rows:[{cells:row.values.map(vcAmount)}],notes:[]});
+  }
+  if(sections.length){
+    const matches=sections.filter(s=>!s.notice);
+    if(!matches.length)return {notice:noSize};
+    if(matches.length<sections.length){
+      matches.push({notice:'その他の版（'+(sections.length-matches.length)+'版）　'+noSize});
+      return {sections:matches};
+    }
+    return sections.length===1?sections[0]:{sections};
+  }
   const options=group.flatMap(v=>currentKind(v)==='VC'?[]:priceOptions(v,data.prices));
   if(!options.length)return {notice:'料金は担当者に確認'};
+  if(size.key)return {notice:noSize};
   const {type,index}=size,job=type==='job',plan=job?data.machijob:data.prices;
   const title=(job?'まちJOB ':'')+plan.columns[index]+'の料金（円・税別）';
   const rows=[];
@@ -255,7 +313,7 @@ function scheduleTable(m,today){
   return {title:years.join('〜'),headers,rows,notes:[...notes],
     reviews:reviews.concat(m.reviews.map(e=>reviewText(e,true)))};
 }
-function summaryGroup(group,data,size){
+function summaryGroup(group,data,size,choices){
   const m=group[0],kind=currentKind(m);
   const editions=group.map(v=>({
     key:mediaKey(v),name:v.name,copies:v.copies.toLocaleString('ja-JP')+'部',
@@ -264,6 +322,6 @@ function summaryGroup(group,data,size){
       ...(v.partial.length?['一部地域のみ　'+v.partial.join('、')]:[])]
   }));
   const notes=[...new Set(group.flatMap(v=>v.notes))];
-  return {heading:headingFor(group),kind,editions,notes,calendar:scheduleTable(m),rates:priceTable(group,data,size)};
+  return {heading:headingFor(group),kind,editions,notes,calendar:scheduleTable(m),rates:priceTable(group,data,size,choices)};
 }
 if(typeof module!=='undefined')module.exports={assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};

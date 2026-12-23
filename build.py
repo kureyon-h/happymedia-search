@@ -318,6 +318,21 @@ def diff(old,new):
     return changes
 
 
+def vc_prices(media,warnings):
+    names={m['name'] for m in media}
+    sources=json.loads(read(CONFIG/'vc_prices.json'))
+    covered=set()
+    for source in sources:
+        source.pop('id',None)
+        covered.update(source['media'])
+    if covered-names:
+        raise ValueError('料金資料の媒体名が未対応 '+ '、'.join(sorted(covered-names)))
+    for m in media:
+        if m['name'] not in covered and (m['kind']=='VC' or not m.get('rank')):
+            warnings.append('料金なしのまま '+m['name'])
+    return sources
+
+
 def build(excel,guide_path,as_of,root=ROOT):
     report=root/'reports'
     report.mkdir(exist_ok=True)
@@ -341,7 +356,8 @@ def build(excel,guide_path,as_of,root=ROOT):
         rows=compact(media,prices,warnings)
         (report/'checks.json').write_text(json.dumps(checks,ensure_ascii=False,indent=2),encoding='utf8')
         machijob=json.loads(read(CONFIG/'machijob_2027.json'))
-        data=dict(media=media,rows=rows,asOf=as_of,prices=prices,machijob=machijob)
+        data=dict(media=media,rows=rows,asOf=as_of,prices=prices,machijob=machijob,
+                  vcPrices=vc_prices(media,warnings))
         (report/'unmatched.json').write_text(json.dumps(unmatched,ensure_ascii=False,indent=2),encoding='utf8')
         changes=[]
         if dest.exists():

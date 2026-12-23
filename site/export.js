@@ -30,6 +30,7 @@ const mediaExport=(()=>{
       rows.push({type,height,runs,bg,columns:cells.length});
     }
     function table(model,isPrice=false){
+      if(model.sections)return model.sections.forEach(section=>table(section,isPrice));
       if(model.notice)return paragraph(model.notice,'price',24,true,16);
       if(model.title){paragraph(model.title,isPrice?'price':'year',isPrice?26:24,true,isPrice?18:10);rows.at(-1).height+=6}
       grid(isPrice?'tiers':'schedule',model.headers,56,green);

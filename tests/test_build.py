@@ -61,6 +61,15 @@ class BuildTests(unittest.TestCase):
         self.assertTrue(all(e['status']=='suspended' for e in hana if e['month']>'2027-04'))
         self.assertEqual(data['prices'],json.loads(b.read(ROOT/'config/prices_2027.json')))
 
+    def test_vc_prices(self):
+        warnings=[]
+        self.assertEqual(b.vc_prices(media,warnings),data['vcPrices'])
+        missing={'月刊エー・クラス','ぱど埼玉西版','まるごと県央！','月刊マルータ','てくてくぷらす'}
+        missing.update(name for name in by_name if name.startswith('ARIFT'))
+        self.assertCountEqual(warnings,['料金なしのまま '+name for name in missing])
+        with self.assertRaisesRegex(ValueError,'月刊こじゃんと'):
+            b.vc_prices([m for m in media if m['name']!='月刊こじゃんと'],[])
+
     def test_validation_and_diff(self):
         root=ROOT/'tests'/uuid4().hex
         root.mkdir()

@@ -6,7 +6,9 @@ const html=read('index.html');
 let snapshot,ready,observing=false,requests=0,draw=null,paths=0;
 const store={},nodes={};
 const tiles=[],texts=[],strokes=[],paints=[];
+let paintedZoom;
 const context=new Proxy({
+  scale(z){paintedZoom=z},
   fillRect(){paints.push(this.fillStyle)},
   fillText(text){texts.push(text)},
   stroke(){strokes.push([this.strokeStyle,this.lineWidth])},
@@ -36,8 +38,10 @@ const document={documentElement:new Element('html'),activeElement:nodes.mapMobil
   getElementById:id=>nodes[id],createElement:tag=>new Element(tag),querySelector:()=>form};
 const window={scrollY:183,scrollTo(x,y){this.scrollY=y},claude:{hot:{
   snapshot:f=>snapshot=f,ready:f=>ready=f}}};
-const ctx=vm.createContext({document,window,devicePixelRatio:3,clearTimeout,setTimeout,
-  matchMedia:()=>({matches:true}),localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v},
+let now=0;
+const motion={matches:true};
+const ctx=vm.createContext({document,window,devicePixelRatio:3,clearTimeout,setTimeout,performance:{now:()=>now},
+  matchMedia:q=>q.includes('reduced-motion')?motion:{matches:true},localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v},
   ResizeObserver:class{observe(){assert.ok(!observing);observing=true}disconnect(){observing=false}},
   Path2D:class{constructor(){paths++}lineTo(){}moveTo(){}closePath(){}},
   DOMMatrix:class{scale(){return this}},
@@ -261,6 +265,32 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   draw(0);
   assert.ok(badges(nodes.bundle).length>=12);
   assert.ok(strokes.some(([color,width])=>color.endsWith('88')&&width>=2));
+  motion.matches=false;
+  nodes.q.value='';
+  evaluate('input.value="";run();showSummary()');
+  await tick();
+  nodes.bar.find('全部外す').onclick();
+  await tick();
+  const stale=draw,nation=snapshot().map.view;
+  now=150;
+  evaluate('input.value="千葉県船橋市";run()');
+  await tick();
+  const target=snapshot().map;
+  assert.equal(target.keys.length,8);
+  assert.ok(target.view.z>nation.z);
+  draw(250);
+  assert.ok(paintedZoom>nation.z&&paintedZoom<target.view.z);
+  const intermediate=paintedZoom;
+  stale(350);
+  assert.equal(paintedZoom,intermediate);
+  assert.deepEqual(snapshot().map.view,target.view);
+  ready(snapshot());
+  await tick();
+  draw(550);
+  assert.equal(paintedZoom,target.view.z);
+  assert.deepEqual(snapshot().map.view,target.view);
+  evaluate('clearTimeout(undoTimer)');
+  console.log('Node OK: 全部外す→150ms後に船橋市を検索・旧フレームと移動中の復元');
   console.log('Node OK: まとめの枠・全画面・全域収容・凡例移動・8版1色・泉区と大口町の縦縞と番号・一部地域・一覧と板・hot');
   console.log('Node OK: 検索前の全国地図・料金一覧の開閉記憶・枠と全画面の監視解除・チェック同期・まとめとhotから地図復帰・171誌の日程一致');
   console.log('Node OK: 地図の遅延読込・再試行・描画停止・復帰・8版の切替・日程と履歴（模擬DOM）');

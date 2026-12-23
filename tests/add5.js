@@ -105,7 +105,8 @@ async function main(){
   const info=child(band,'information');
   assert.deepEqual(child(info,'editions').children,editions);
   assert.equal(child(child(band,'schedule'),'grid').children.length,3);
-  assert.ok(child(band,'small noRates'));
+  assert.ok(child(band,'rates'));
+  assert.equal(child(band,'lists').all('details').length,2);
   const areas=sample.results.all('details').find(el=>el.className==='phoneText areas');
   assert.equal(areas.all('summary')[0].textContent,'配布地域を見る');
   for(const edition of editions){
@@ -157,7 +158,7 @@ async function main(){
   assert.doesNotMatch(ui.bundle.innerText,/円/);
   const picker=ui.bundle.all('select')[0];
   picker.value='ad:本文1P';picker.onchange();
-  assert.match(ui.bundle.innerText,/639,000.*388,000.*384,000.*料金は担当者に確認/);
+  assert.match(ui.bundle.innerText,/639,000.*388,000.*384,000.*この媒体に同じサイズの料金はありません/);
   assert.equal(ui.snapshot().summary,true);
   const article=ui.bundle.all('article')[0];
   ui.mobile.onclick();
@@ -227,7 +228,7 @@ async function main(){
   for(const m of media){
     ui.search(m.name);
     const card=ui.results.all('article').find(a=>a.all('h3')[0].textContent===m.name||a.all('b').some(b=>b.textContent===m.name));
-    const normal=card.all('strong').map(e=>e.textContent);
+    const normal=child(card,'schedule').all('strong').map(e=>e.textContent);
     const g=s.summaryGroup([m],data,{type:'ad',index:data.prices.columns.indexOf('本文1P')});
     const rows=x.rowsFor(g);
     blocks.push(rows);
@@ -348,7 +349,8 @@ function checkModels(ui){
   for(const m of media)for(const size of sizes){
     const g=s.summaryGroup([m],data,size);
     const rows=x.rowsFor(g);
-    if(size&&g.rates.rows){
+    const vc=data.vcPrices.some(v=>v.media.includes(m.name));
+    if(size&&g.rates.rows&&!vc){
       const plan=size.type==='ad'?data.prices:data.machijob;
       const amounts=s.priceOptions(m,data.prices).flatMap(o=>{
         const prices=size.type==='ad'?o.values:plan.ranks['DEF'.includes(o.rank)?'DEF':o.rank];
@@ -368,7 +370,7 @@ function checkModels(ui){
       render(screen,model);
       if(model.notice)continue;
       const n=model.headers.length;
-      if(model!==cal)assert.equal(n,5);
+      if(model!==cal)assert.ok(vc?n>=1&&n<=5:n===5);
       for(const row of model.rows)if(row.cells)assert.equal(row.cells.length,n);
     }
     const trs=screen.all('tr');
@@ -376,7 +378,7 @@ function checkModels(ui){
     grid.forEach((r,i)=>{
       const values=trs[i].children.map(c=>c.textContent);
       assert.deepEqual(r.runs.map(t=>t.text),values);
-      assert.equal(r.height,r.columns===1?52:['tiers','schedule'].includes(r.type)?56:76);
+      assert.equal(r.height,r.type==='section'?52:['tiers','schedule'].includes(r.type)?56:76);
       r.runs.forEach((run,j)=>{
         assert.equal(run.x,(j+.5)*(984/values.length));
         assert.doesNotMatch(run.text,/[\r\n]/);

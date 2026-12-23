@@ -43,8 +43,8 @@ setImmediate(async()=>{
   assert.equal(out.all('article').length,1);
   assert.equal(out.all('h4').length,3);
   assert.equal(out.all('div').filter(e=>e.className==='edition').length,8);
-  assert.match(out.innerText,/料金は担当者に確認/);
-  assert.equal(out.all('table').length,0);
+  assert.doesNotMatch(out.innerText,/料金は担当者に確認/);
+  assert.equal(out.all('table').length,2);
   assert.match(run('ARIFT仙台北版'),/2営業日前/);
   assert.doesNotMatch(out.innerText,/17:00|12:00/);
   assert.match(out.innerText,/料金は担当者に確認/);
@@ -198,6 +198,10 @@ setImmediate(async()=>{
       assert.doesNotMatch(copied,/サイズを選んで料金を見る|1回掲載あたり・税別|[0-9,]+円/);
       if(m.name.startsWith('ARIFT'))assert.match(copied,/2営業日前/);
     }
+    if(data.vcPrices.some(v=>v.media.includes(m.name))){
+      assert.ok(rates(out).length,m.name);
+      continue;
+    }
     if(m.kind==='VC'||!m.rank||m.name.startsWith('ゆいまる'))assert.equal(rates(out).length,0,m.name);
     else checkTables(out,m.rank);
     for(const article of out.all('article')){
@@ -208,4 +212,94 @@ setImmediate(async()=>{
   console.log('Node OK: サイズ別料金・延べ'+editions+'版×16サイズ・全カード同期・検索とhot復元');
   console.log('Node OK: まちJOB 5件・全版連動・171誌の表示とコピーの時刻除外');
   console.log('Node OK: 簡易DOM・171誌・日付・料金表・コピー代替表示');
+  const sources=require('../config/vc_prices.json');
+  assert.deepEqual(data.vcPrices,sources.map(({id,...source})=>source));
+  assert.doesNotMatch(JSON.stringify(data),/代理店|マージン|仕入/);
+  const names=new Set(sources.flatMap(s=>s.media));
+  assert.equal(names.size,83);
+  const draw=vm.runInContext('(box,m)=>{priceViews.length=0;prices(box,[m],()=>{})}',ctx);
+  const summaryFor=vm.runInContext('(m)=>summaryGroup(resolveMedia([mediaKey(m)],index,data,localDay()),data,sizes.get(priceSize),vcChoices)',ctx);
+  const image=require('../site/export');
+  let tables=0,count=0;
+  for(const name of names){
+    const m=data.media.find(m=>m.name===name);
+    const box=new Element('div');
+    draw(box,m);
+    assert.doesNotMatch(box.innerText,/料金は担当者に確認/);
+    const [edition]=box.all('select'),size=picker(box);
+    const expected=sources.filter(s=>s.media.includes(name)).flatMap(source=>
+      source.tables.filter(t=>source.media.length===1||name.startsWith('ふりっぱー')||
+        t.editions.some(e=>name.endsWith(e))).map(table=>({source,table})));
+    assert.ok(expected.length,name);
+    const labels=edition===size?[name]:edition.children.map(o=>o.textContent);
+    if(name==='月刊セトナミ')assert.deepEqual(labels,['デザイン有','デザイン無']);
+    if(name.startsWith('HANAMARU'))assert.deepEqual(labels,['ポスティング版','設置版']);
+    if(name.startsWith('ふりっぱー'))assert.deepEqual(labels,['全市版','エリア版']);
+    if(name==='月刊あづま～る')assert.equal(labels.length,3);
+    for(const [i,label] of labels.entries()){
+      if(edition!==size)change(edition,String(i));
+      const active=expected.filter(({source,table})=>labels.length===1||
+        (name==='月刊セトナミ'?source.tables[i]===table:table.editions.includes(label)||table.group===label));
+      const groups=size.all('optgroup');
+      assert.equal(groups.length,active.length,name);
+      assert.ok(active.length);
+      const lists=box.all('details');
+      assert.deepEqual(lists.map(d=>d.all('summary')[0].textContent),
+        active.some(a=>a.table.kind==='job')?['料金一覧','求人広告の料金']:['料金一覧']);
+      for(const [j,{source,table:t}] of active.entries()){
+        assert.ok(box.innerText.includes('資料：'+source.label));
+        for(const note of source.notes)assert.ok(box.innerText.includes(note));
+        const group=groups[j];
+        assert.equal(group.label,t.kind==='job'?'求人広告':t.group||name);
+        const list=lists[t.kind==='job'?1:0];
+        const pos=active.slice(0,j).filter(a=>a.table.kind===t.kind).length;
+        const [head,section,...rows]=list.all('table')[pos].all('tr');
+        assert.deepEqual(head.children.map(c=>c.textContent),['サイズ',...t.tiers]);
+        assert.ok(section.innerText.includes(source.tax));
+        assert.equal(rows.length,t.rows.length);
+        assert.equal(group.children.length,rows.length);
+        tables++;
+        for(const [k,row] of t.rows.entries()){
+          const values=row.values.map(n=>n===null?'設定なし':n.toLocaleString('ja-JP'));
+          assert.equal(values.length,t.tiers.length);
+          assert.deepEqual(rows[k].children.map(c=>c.textContent),[row.size,...values]);
+          const opt=group.children[k];
+          assert.equal(opt.textContent,row.size);
+          if(row.common)assert.equal(vm.runInContext('sizes',ctx).get(opt.value).shared||opt.value,t.kind+':'+row.common);
+          change(size,opt.value);
+          assert.deepEqual(amounts(box),values.map(v=>v==='設定なし'?v:v+'円'),name);
+          assert.deepEqual(box.all('dt').map(d=>d.textContent),t.tiers);
+          assert.equal(box.all('h4')[0].innerText.replaceAll('\n',''),row.size+'・'+source.tax);
+          if(source.tax==='税込')assert.equal(box.all('strong')[0].textContent,'税込');
+          const g=summaryFor(m),runs=image.rowsFor(g);
+          assert.ok(g.rates.title.includes(source.tax),name);
+          assert.ok(runs.some(r=>r.type==='price'&&r.runs.some(p=>p.bold&&p.text.includes(source.tax))));
+          assert.deepEqual(Array.from(g.rates.headers),t.tiers);
+          assert.deepEqual(Array.from(runs.find(r=>r.type==='amount').runs,p=>p.text),values);
+          count++;
+        }
+      }
+    }
+  }
+  run('月刊こじゃんと');
+  change(picker(out),'ad:本文1P');
+  assert.equal(amounts(out)[0],'404,600円');
+  assert.equal(amounts(out).at(-1),'268,800円');
+  run('ちいき新聞船橋東版');
+  assert.equal(picker(out).value,'');
+  assert.equal(saved.priceSize,'ad:本文1P');
+  run('んだっちゃ！');
+  assert.equal(amounts(out)[0],'348,500円');
+  for(const name of ['ふじえ～ら','月刊パームス'])assert.match(run(name),/税込/);
+  for(const [edition,amount] of [['船橋東','428,000'],['東葉','590,000'],['富里・八街','310,000']]){
+    run('ちいき新聞'+edition+'版');
+    const row=out.all('tr').find(r=>r.children[0].textContent==='全面');
+    assert.equal(row.children[1].textContent,amount);
+  }
+  run('ぱど守口');
+  change(picker(out),'ad:表4');
+  assert.equal(out.all('dt')[0].textContent,'年1回');
+  assert.equal(amounts(out)[0],'554,400円');
+  assert.match(run('月刊マルータ'),/料金は担当者に確認/);
+  console.log('Node OK: VC等83誌・'+tables+'表・'+count+'行の全額、回数、版、税、注記、まとめ・保存画像');
 });
