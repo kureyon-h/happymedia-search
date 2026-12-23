@@ -163,19 +163,31 @@ async function main(){
   combine().checked=false;combine().onchange();
   assert.match(quoteBox.innerText,/ 768,000 844,800/);
   // 枠内のサイズ切り替えは、上の選択欄と料金表にも反映する。
-  const inner=named('サイズの切り替え');
+  const inner=named('全誌のサイズを一括で変更');
   assert.equal(inner.value,'ad:本文1P');
   inner.value='ad:表4';inner.onchange();
   assert.equal(picker.value,'ad:表4');
-  assert.equal(named('サイズの切り替え').value,'ad:表4');
+  assert.equal(named('全誌のサイズを一括で変更').value,'ad:表4');
   assert.match(quoteBox.innerText,/くれよん一宮・稲沢版 表4/);
-  named('サイズの切り替え').value='ad:本文1P';named('サイズの切り替え').onchange();
+  named('全誌のサイズを一括で変更').value='ad:本文1P';named('全誌のサイズを一括で変更').onchange();
   assert.match(quoteBox.innerText,/ 768,000 844,800/);
   const own=quoteBox.all('select').find(e=>e['aria-label']==='ちいき新聞船橋東版のサイズ');
   own.value=own.children.find(o=>o.textContent==='全面').value;own.onchange();
   assert.match(quoteBox.innerText,/合計（4誌/);
+  // 1誌だけサイズを変えると、その行と上のカードだけが変わる。一括で変えると揃う。
+  const one=()=>named('くれよん一宮・稲沢版のサイズ');
+  assert.equal(one().value,'ad:本文1P');
+  one().value='ad:本文1/2P';one().onchange();
+  assert.match(quoteBox.innerText,/くれよん一宮・稲沢版 本文1\/2P/);
+  assert.match(quoteBox.innerText,/むなふ 本文1P/);
+  assert.match(ui.bundle.all('article')[0].innerText,/本文1\/2Pの料金/);
+  assert.match(ui.bundle.all('article')[1].innerText,/本文1Pの料金/);
+  const all=named('全誌のサイズを一括で変更');
+  all.value='ad:本文1P';all.onchange();
+  assert.match(quoteBox.innerText,/くれよん一宮・稲沢版 本文1P/);
+  assert.equal(named('ちいき新聞船橋東版のサイズ').children.find(o=>o.value===named('ちいき新聞船橋東版のサイズ').value).textContent,'全面');
   picker.value='ad:本文1P';picker.onchange();
-  assert.match(ui.bundle.innerText,/639,000.*388,000.*384,000.*この媒体に同じサイズの料金はありません/);
+  assert.match(ui.bundle.innerText,/639,000.*388,000.*384,000.*全面（円/);
   assert.equal(ui.snapshot().summary,true);
   const article=ui.bundle.all('article')[0];
   ui.mobile.onclick();
