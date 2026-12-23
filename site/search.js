@@ -125,7 +125,7 @@ function search(query,data,today=localDay()) {
 }
 function mediaKey(m){return m.pref+'|'+m.name}
 function headingFor(group){
-  return group.length===1?group[0].name:seriesName(group[0])+'（'+group.length+'版）';
+  return group.length===1?group[0].name:group.length+'誌';
 }
 function resolveMedia(keys,index,data,today){
   return keys.filter(k=>index.has(k)).map(k=>{
@@ -139,9 +139,6 @@ function format(iso){
 }
 function compactDate(iso){
   return format(iso).replace('（','(').replace('）',')');
-}
-function editionName(m){
-  return m.name.slice(seriesName(m)?.length||0).trim()||m.name;
 }
 function headingSize(available,measure,size=18,minimum=13){
   while(size>minimum&&measure(size)>available)size--;

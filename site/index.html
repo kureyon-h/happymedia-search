@@ -14,14 +14,11 @@
 body{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.65 "Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 header{background:var(--yellow);color:#143f44;padding:clamp(30px,5cqi,72px) 0 26px}
 .wrap,main{width:min(1080px,92%);margin:auto}
-.edition{display:grid;grid-template-columns:minmax(0,2fr) 110px minmax(0,3fr);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
-.edition small{grid-column:1/-1}
 select{font:inherit;min-height:44px;max-width:100%;margin:8px 0}
 .price-size select{display:block;width:100%;max-width:360px;font-size:16px;border:1px solid #288080;border-radius:6px;padding:6px}
 .price-size h4{margin:8px 0}
 .price-size dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;max-width:360px;margin:8px 0}
 .price-size dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-@container(max-width:670px){.edition{grid-template-columns:minmax(0,1fr) auto}.edition div{grid-column:1/-1}}
 h1,h2,h3,p{margin:0 0 12px}
 h1{font-size:clamp(26px,4cqi,46px);line-height:1.35;font-weight:900;letter-spacing:.02em;margin-bottom:6px;word-break:keep-all}
 .lead{font-size:15px;margin-bottom:20px}
@@ -82,7 +79,6 @@ textarea{width:100%;min-height:200px}
 @container(max-width:670px){#recent .choices{flex-wrap:nowrap;overflow-x:auto}#recent button{flex:none;white-space:nowrap}}
 .check{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer;font-weight:700}
 .check input{width:21px;height:21px;flex:none;accent-color:#1F5C63}
-.edition .check{grid-column:1/-1}
 #bar{position:fixed;bottom:0;left:0;right:0;background:var(--soft);border-top:2px solid var(--ink);padding:8px 4px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;z-index:2}
 #bar button{padding:6px 10px}
 #bar button:first-of-type,.primary{background:#1f5c63;color:white}
@@ -153,13 +149,6 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   .distribution{font-size:13px;line-height:1.4}
   .overflow .frequency{display:none}
   .overflow .moved{display:inline}
-  .edition{grid-template-columns:minmax(0,1fr) auto auto;gap:0 6px;align-items:center;margin-top:6px;padding:0;border:0;white-space:nowrap}
-  .edition b{font-size:var(--name,13px);min-width:0;font-feature-settings:"palt"}
-  .edition [role=status]{white-space:normal}
-  .edition .check{font-size:12px}
-  .edition>span{grid-column:2;grid-row:1;font:12px Arial,sans-serif}
-  .edition .check{grid-column:3;grid-row:1}
-  .areas{margin-top:6px}
   .grid{gap:6px;margin:6px 0}
   .month{border-radius:8px}
   .month h4{height:26px;font-size:14px;line-height:26px;padding:0 9px}
@@ -215,10 +204,6 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   body.selected #page{padding-bottom:48px}
 }
 @container(max-width:355px){
-  .edition{margin-inline:-6px;column-gap:6px}
-  .edition b{letter-spacing:-.06em}
-  .edition .check{gap:2px}
-  .edition .check input{width:16px;height:16px}
   .price-size h4{font:700 12px/1.4 Arial,sans-serif;letter-spacing:-.03em}
   .intro button{padding-inline:5px}
 }
@@ -285,12 +270,6 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   .intro button,.intro .check{grid-row:4;height:32px}
   .check{gap:4px}
   .check input{width:18px;height:18px;margin:0;padding:0}
-  .editions.many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
-  .edition{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 4px;padding:0;border:0;min-height:28px}
-  .edition b{min-width:0;font-size:var(--name,13px);font-feature-settings:"palt"}
-  .edition>span{font-size:12px;white-space:nowrap}
-  .edition.long{grid-column:1/-1}
-  .edition .check{grid-column:3;font-size:12px;min-height:32px;margin-block:-2px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(max(200px, (100% - 12px)/3),1fr));gap:6px;margin:0;align-items:start}
   .grid:has(.weekly){grid-template-columns:repeat(auto-fit,minmax(264px,1fr))}
   .grid:has(.weekly .columns b:nth-child(5)){grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
@@ -312,8 +291,8 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   .weekly .date .value{font:inherit;color:inherit}
   .weekly .date>:not(.value){display:none}
   .weekly .soon{background:#E4506A;color:#21090e}
-  .stats,.date,.edition,.compact{font-variant-numeric:tabular-nums}
-  .date .value,.columns b,.weekly .row>span,.edition b.phoneText{display:block;min-width:0;white-space:nowrap}
+  .stats,.date,.compact{font-variant-numeric:tabular-nums}
+  .date .value,.columns b,.weekly .row>span{display:block;min-width:0;white-space:nowrap}
   .weekly .columns b,.weekly .row>span,.weekly .value{padding-inline:4px;text-align:center}
   .rates{gap:6px;align-items:start;flex-wrap:wrap}
   .rates label{flex:1 0 130px;min-width:0}
@@ -359,7 +338,6 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 }
 @container(width >= 1100px){
   #results:has(.long) .band{grid-template-columns:340px minmax(0,1fr) 280px}
-  #results:has(.many) .band{grid-template-columns:520px minmax(0,1fr) 280px}
 }
 @container(600px < width < 1100px){
   .wrap{grid-template-columns:minmax(0,1fr)}
@@ -374,7 +352,6 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   .intro button,.intro .check{grid-row:1}
   .intro button{grid-column:3}
   .intro .check{grid-column:4}
-  .editions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
   .band>.rates,.band>.noRates{grid-area:3/1/4/-1;margin-top:4px}
   .band>.rates{display:flex}
   .band .rates .price-size{display:contents}
@@ -388,19 +365,9 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   header .choices button{font-size:12px;padding:0 3px}
   #version{letter-spacing:-.04em}
 }
-@container(1100px <= width < 1660px){
-  #results:has(.many) .band{grid-template-columns:520px minmax(0,1fr);grid-template-rows:auto auto}
-  #results:has(.many) .band>.rates,#results:has(.many) .band>.noRates{grid-area:3/1/4/-1;margin-top:4px}
-  #results:has(.many) .band>.rates{display:flex}
-  #results:has(.many) .band .rates .price-size{display:contents}
-  #results:has(.many) .band .lists{position:relative;padding-top:32px}
-  #results:has(.many) .band .lists summary{grid-area:auto;width:50%}
-  #results:has(.many) .band .lists details+details summary{top:0;left:50%}
-}
 @container(1100px <= width < 1400px){
   #results:has(.tabular) .band{grid-template-columns:260px minmax(0,1fr);grid-template-rows:auto auto}
   #results:has(.long) .band{grid-template-columns:340px minmax(0,1fr)}
-  #results:has(.many) .band{grid-template-columns:520px minmax(0,1fr)}
   #results:has(.tabular) .band>.rates,#results:has(.tabular) .band>.noRates{grid-area:3/1/4/-1;margin-top:4px}
   #results:has(.tabular) .band>.rates{display:flex}
   #results:has(.tabular) .band .rates .price-size{display:contents}
@@ -665,7 +632,7 @@ function scrollSource(){
       if(offset>0){
         const edge=top();
         let closest;
-        for(const node of $('page').querySelectorAll?.('header,form,#recent,main h2,article,.edition,.month,.row,tr,.price-size,details,.preview img')||[]){
+        for(const node of $('page').querySelectorAll?.('header,form,#recent,main h2,article,.month,.row,tr,.price-size,details,.preview img')||[]){
           const rect=node.getBoundingClientRect(),delta=rect.top-edge;
           if(!rect.height||rect.bottom<=edge)continue;
           if(delta>0&&closest)break;
@@ -712,20 +679,19 @@ function arrange(el){
     intro.classList.toggle('overflow',el.scrollWidth>el.clientWidth);
     return;
   }
-  const edition=el.matches('.edition>b');
   const width=el.clientWidth;
   el.style.whiteSpace='nowrap';
   const measure=n=>{
     el.style.setProperty('--name',n+'px');
     return el.scrollWidth;
   };
-  const resultTitle=desktop&&el.closest('#results')&&!edition;
-  const size=edition?(measure(13)>width?12:13):resultTitle?headingSize(width,measure,20,16):headingSize(width,measure);
+  const resultTitle=desktop&&el.closest('#results');
+  const size=resultTitle?headingSize(width,measure,20,16):headingSize(width,measure);
   el.style.whiteSpace='';
   el.style.setProperty('--name',size+'px');
 }
 const layout=window.ResizeObserver&&new ResizeObserver(entries=>entries.forEach(e=>arrange(e.target)));
-document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('article h3,.stats,.edition>b.phoneText').forEach(arrange));
+document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('article h3,.stats').forEach(arrange));
 const sizes=new Map(),priceViews=[],vcChoices=new Map();
 function setPriceSize(value){
   priceSize=sizes.has(value)?value:'';
@@ -956,7 +922,7 @@ function prices(box,editions,used){
   draw(options[initial]);
 }
 function card(editions,used){
-  const m=editions[0],grouped=editions.length>1;
+  const m=editions[0];
   const heading=headingFor(editions);
   const box=add(out,'article',null,'band');
   const information=add(box,'div',null,'information');
@@ -982,49 +948,18 @@ function card(editions,used){
   const current=currentKind(m);
   add(info,'span',current,'tag');
   const stats=add(info,'b',null,'stats');
-  if(!grouped)add(stats,'span',m.copies.toLocaleString('ja-JP')+'部');
-  variants(add(stats,'span',null,'frequency'),(grouped?'':'　')+m.frequency,(grouped?'':'・')+m.frequency);
+  add(stats,'span',m.copies.toLocaleString('ja-JP')+'部');
+  variants(add(stats,'span',null,'frequency'),'　'+m.frequency,'・'+m.frequency);
   const distribution=add(top,'div',null,'distribution');
   add(distribution,'span',m.frequency+'　','moved');
-  const areas=grouped?document.createElement('details'):null;
-  if(areas)areas.className='phoneText areas';
-  if(areas){
-    add(areas,'summary','配布地域を見る');
-    areas.ontoggle=()=>{if(areas.open)used()};
-  }
-  const list=grouped?add(information,'div',null,editions.length>8?'editions many':'editions'):null;
-  for(const v of editions){
-    const item=grouped?add(list,'div',null,'edition'):information;
-    if(grouped){
-      add(item,'b',v.name,'wideText');
-      const name=add(item,'b',editionName(v),'phoneText');
-      if(editionName(v).length>11)item.className+=' long';
-      name.setAttribute('aria-label',v.name);
-      add(item,'span',v.copies.toLocaleString('ja-JP')+'部');
-    }
-    const region=regionText(v);
-    const detail=region+(v.frequency!==m.frequency?'　'+v.frequency:'');
-    if(grouped){
-      add(item,'div','配布地域　'+detail,'wideText');
-      add(areas,'p',editionName(v)+'　'+detail);
-    }else{
-      add(distribution,'span','配布地域　'+detail,'wideText');
-      add(distribution,'span','配布　'+detail,'phoneText');
-    }
-    if(v.name.startsWith('Wao!Club'))add(item,'small','ガイド原文　'+v.region);
-    if(grouped)checkbox(item,[v],used);
-    const partial=v.partial.length?v.partial:v.areas.filter(a=>a.partial).map(a=>a.note);
-    if(partial.length&&(grouped||v.partial.length)){
-      const note='一部地域のみ　'+partial.join('、');
-      add(item,'small',note,grouped?'wideText':'');
-      if(grouped)add(areas,'small',note);
-    }
-    if(grouped)layout?.observe(item.querySelector('b.phoneText'));
-  }
-  if(areas)information.append(areas);
+  const region=regionText(m);
+  add(distribution,'span','配布地域　'+region,'wideText');
+  add(distribution,'span','配布　'+region,'phoneText');
+  if(m.name.startsWith('Wao!Club'))add(information,'small','ガイド原文　'+m.region);
+  if(m.partial.length)add(information,'small','一部地域のみ　'+m.partial.join('、'));
   layout?.observe(stats);
   layout?.observe(line.querySelector('h3'));
-  const notes=[...new Set(editions.flatMap(v=>v.notes))];
+  const notes=[...new Set(m.notes)];
   for(const n of notes)add(information,'p',n,'small');
   const content=add(box,'div',null,'schedule'),grid=add(content,'div',null,'grid');
   const multi=!yui&&new Set(m.issues.map(e=>e.label)).size>1;
@@ -1053,7 +988,7 @@ function card(editions,used){
   const fallback=add(box,'div',null,'fallback');
   copy.onclick=async()=>{
     used();
-    const text=editions.map(v=>v.name).join('、')+'\n'+content.innerText+'\n'+notes.join('\n');
+    const text=m.name+'\n'+content.innerText+'\n'+notes.join('\n');
     fallback.replaceChildren();
     try{await navigator.clipboard.writeText(text);variants(copy,'コピーしました','コピー済')}
     catch{const t=add(fallback,'textarea');t.readOnly=true;t.value=text;t.setAttribute('aria-label','コピー用の日程');t.select()}
@@ -1190,9 +1125,8 @@ function checkbox(parent,group,used,registry=checks){
   field.type='checkbox';
   function sync(){
     field.checked=keys.every(k=>checked.includes(k));
-    field.indeterminate=!field.checked&&keys.some(k=>checked.includes(k));
-    const full=field.checked?'追加済み':keys.length>1?'全部の版を追加':'まとめに追加';
-    if(registry===panelChecks)caption.textContent=field.checked?'追加済み':keys.length>1?'全部追加':'追加';
+    const full=field.checked?'追加済み':'まとめに追加';
+    if(registry===panelChecks)caption.textContent=field.checked?'追加済み':'追加';
     else variants(caption,full,field.checked?'追加済み':'追加');
     field.setAttribute('aria-label',headingFor(group)+' '+full);
     notice.textContent='';
@@ -1289,21 +1223,10 @@ function mapSection(section,members,entries){
   syncMarker();
   add(line,'b',headingFor(group));
   add(line,'span',currentKind(m),'tag');
-  const check=(parent,items)=>checkbox(parent,items,()=>{remember(items);chips()},panelChecks);
-  check(line,group);
-  add(section,'p',group.reduce((n,v)=>n+v.copies,0).toLocaleString('ja-JP')+'部・'+m.frequency);
+  checkbox(line,group,()=>{remember(group);chips()},panelChecks);
+  add(section,'p',m.copies.toLocaleString('ja-JP')+'部・'+m.frequency);
   const partial=entries.filter(e=>members.includes(e.m)&&e.area.partial);
   if(partial.length)add(section,'p','一部地域のみ　'+[...new Set(partial.map(e=>e.area.note).filter(Boolean))].join('、'));
-  if(group.length>1){
-    add(section,'p','版ごとの境目は地図では分かりません');
-    const editions=add(section,'details');
-    add(editions,'summary',group.length+'版を選ぶ');
-    for(const v of group){
-      const row=add(editions,'div',null,'line');
-      add(row,'span',editionName(v));
-      check(row,[v]);
-    }
-  }
   const model=scheduleTable(m,today);
   const multi=model.headers[0]==='区分'&&m.months.length>1;
   if(multi)for(const row of model.rows.slice(1+m.months[0].rows.length))row.later=true;
@@ -1384,12 +1307,7 @@ function showSummary(){
       add(heading,'span',g.kind,'tag');
       layout?.observe(heading.querySelector('h3'));
       for(const v of g.editions){
-        const line=add(box,'div',null,g.editions.length===1?'line single':'line');
-        if(g.editions.length>1){
-          add(line,'b',v.name,'wideText');
-          const short=add(line,'b',editionName({name:v.name}),'phoneText');
-          short.setAttribute('aria-label',v.name);
-        }
+        const line=add(box,'div',null,'line single');
         add(line,'b',v.copies,'wideText');
         const mapButton=add(line,'button','地図');
         mapButton.setAttribute('aria-label',v.name+'の地図');
