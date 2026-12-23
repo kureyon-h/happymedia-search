@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>情報誌スケジュール検索</title>
+<meta name="claude:search" content="住所や媒体名から、地域情報誌の配布エリアと直近3か月の日程を調べられます。広告の申込締切、校了日、発行日と料金の目安を確認できます。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&amp;display=swap">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#1F5C63,#dcf5f3);--paper:light-dark(white,#0e3035);--soft:light-dark(#f0f7f6,#183f45);--yellow:#FFF6B8;--line:light-dark(#bdd3d4,#477077);--accent:light-dark(#1f5c63,#FFF1A3)}
+[data-theme=light]{color-scheme:light}[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.65 "Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+header{background:var(--yellow);color:#143f44;padding:clamp(30px,5cqi,72px) 0 26px}
+.wrap,main{width:min(1080px,92%);margin:auto}
+.edition{display:grid;grid-template-columns:minmax(0,2fr) 110px minmax(0,3fr);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.edition small{grid-column:1/-1}
+select{font:inherit;min-height:44px;max-width:100%;margin:8px 0}
+.price-size select{display:block;width:100%;max-width:360px;font-size:16px;border:1px solid #288080;border-radius:6px;padding:6px}
+.price-size h4{margin:8px 0}
+.price-size dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;max-width:360px;margin:8px 0}
+.price-size dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+@container(max-width:670px){.edition{grid-template-columns:minmax(0,1fr) auto}.edition div{grid-column:1/-1}}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:clamp(26px,4cqi,46px);line-height:1.35;font-weight:900;letter-spacing:.02em;margin-bottom:6px;word-break:keep-all}
+.lead{font-size:15px;margin-bottom:20px}
+form,.choices,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+form{flex-wrap:nowrap;background:white;padding:7px;border-radius:16px;border:2px solid #1F5C63}
+button,input,textarea,summary{font:inherit}
+button,summary{min-height:44px;cursor:pointer;font-weight:700}
+button{background:var(--paper);border:1px solid currentColor;color:var(--ink);padding:7px 16px;border-radius:30px}
+button:hover,summary:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #218dc3;outline-offset:2px}
+input::placeholder{color:#1F5C63;opacity:1}
+select,textarea{color:var(--ink);background:var(--paper)}
+input{width:0;min-width:0;flex:1;border:0;background:white;color:#143f44;padding:10px;font-size:clamp(16px,2cqi,22px)}
+form button,.month h4{background:#1F5C63;color:white;border:0;border-radius:11px}
+form button{padding:12px clamp(16px,4cqi,40px);font-size:18px}
+header .choices{margin:14px 0;gap:7px}
+header .choices button{background:transparent;color:inherit;font-size:14px;padding:6px 12px}
+small,.small,summary{font-size:14px}
+main{padding:32px 0 80px}
+h2{font-size:clamp(21px,3cqi,30px)}
+article{margin:26px 0 50px;border-top:2px solid var(--ink);padding-top:22px}
+.line{justify-content:space-between;margin-bottom:10px}
+h3{font-size:clamp(24px,3cqi,34px);line-height:1.35;margin:0;font-weight:900}
+.tag{background:#FFEF9E;color:#153f42;padding:3px 10px;border-radius:6px;margin-right:10px;font-weight:900}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.month{background:var(--soft);border-radius:12px;overflow:hidden}
+.month h4{margin:0;border-radius:0;padding:10px 18px;font-size:20px}
+.row{padding:14px 18px;border-bottom:1px solid var(--line)}
+.date{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px;margin:8px 0}
+.date small{width:100%;font-weight:700}
+strong{font-size:clamp(21px,2.2cqi,28px);color:var(--accent);font-weight:900}
+.warn,.near{background:#E4506A;color:#21090e;border-radius:6px;padding:3px 7px;font-weight:700;font-size:14px}
+.warn{margin:10px 0}
+summary{padding:10px 0}
+.scroll{overflow-x:auto}
+table{table-layout:fixed;width:100%;border-spacing:0;border:1px solid var(--line);border-width:1px 0 0 1px;font-size:15px}
+td,th{height:44px;border:solid var(--line);border-width:0 1px 1px 0;padding:0 1px;text-align:center;vertical-align:middle;white-space:nowrap}
+td>span,th>span{display:inline-block;vertical-align:middle}
+th{background:var(--soft)}
+.scroll table{min-width:552px}
+.scroll th:first-child:not([colspan]){position:sticky;left:0;z-index:1;background:var(--soft)}
+.compact{margin:6px 0 10px}
+.compact td{font-weight:700}
+.expired{color:light-dark(#627475,#a2bfbd)}
+.review{background:#FDE8EC;color:#7A1328;padding:10px;border-radius:6px}
+#bundle h4{margin:14px 0 4px}
+.price-size dl{white-space:nowrap}
+@container(max-width:670px){
+  table{font-size:13px}
+  .price-size dl{font-size:14px;gap:6px}
+}
+@container(max-width:600px){.scroll table{width:552px}}
+textarea{width:100%;min-height:200px}
+@container(max-width:800px){.grid{grid-template-columns:1fr}header small{font-size:13px}.row{padding:12px 15px}}
+[hidden]{display:none!important}
+#recent h2{font-size:15px;margin-bottom:0}
+#recent .choices{margin:4px 0;padding:6px}
+@container(max-width:670px){#recent .choices{flex-wrap:nowrap;overflow-x:auto}#recent button{flex:none;white-space:nowrap}}
+.check{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer;font-weight:700}
+.check input{width:21px;height:21px;flex:none;accent-color:#1F5C63}
+.edition .check{grid-column:1/-1}
+#bar{position:fixed;bottom:0;left:0;right:0;background:var(--soft);border-top:2px solid var(--ink);padding:8px 4px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;z-index:2}
+#bar button{padding:6px 10px}
+#bar button:first-of-type,.primary{background:#1f5c63;color:white}
+body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+#page{container-type:inline-size}
+#mode{display:none}
+@media(min-width:800px){
+  #mode{position:absolute;top:12px;right:4%;display:flex;z-index:3}
+  #mode button{height:44px;padding:0 12px;border-radius:0;font-size:14px}
+  #mode button:first-child{border-radius:22px 0 0 22px}
+  #mode button:last-child{border-radius:0 22px 22px 0}
+  #mode [aria-pressed=true]{background:#1F5C63;color:white;border-color:#1F5C63}
+  body:not(.phone) header{padding-top:max(64px,min(5cqi,72px))}
+  body.phone{background:#F0F7F6;height:100dvh;overflow:hidden;display:grid;place-content:center;gap:16px}
+  .phone #mode{position:static;justify-self:center}
+  .phone #frame{width:390px;height:min(844px,100dvh - 120px);border:8px solid #1F5C63;border-radius:32px;overflow:hidden;transform:translateZ(0);background:var(--paper)}
+  .phone #viewport{height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
+.check+small:empty{display:none}
+.preview img{display:block;width:100%;height:auto;margin:20px 0 10px;border:1px solid var(--line)}
+.preview{max-width:720px}
+#bundle>.price-size{margin-top:16px}
+#bundle .line.heading{justify-content:flex-start;flex-wrap:nowrap;gap:12px;margin-bottom:12px}
+.heading h3{min-width:0}
+.heading .tag{white-space:nowrap}
+#bundle h2{scroll-margin-top:16px}
+
+.phoneText,.moved{display:none}
+#frame{container-type:inline-size}
+@container(max-width:600px){
+  .wideText{display:none!important}
+  .phoneText{display:revert}
+  header{padding:12px}
+  .wrap{width:100%}
+  h1{font-size:clamp(17px,5.5cqi,22px);letter-spacing:0;white-space:nowrap;margin-bottom:3px}
+  h1 wbr{display:none}
+  .lead{font-size:clamp(10.5px,3.3cqi,13px);white-space:nowrap;font-feature-settings:"palt";margin-bottom:8px;letter-spacing:-.025em}
+  button,summary,.check{min-height:32px;font-size:13px;line-height:1.25;white-space:nowrap}
+  button{padding:0 8px}
+  form{height:44px;padding:3px;gap:6px}
+  input{font-size:16px;padding:0 6px;height:34px}
+  form button{height:34px;font-size:15px;padding:0 12px}
+  header .choices,#recent .choices{margin:0;padding:6px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  header .choices::-webkit-scrollbar{display:none}
+  header .choices button{flex:none;height:34px;font-size:13px;padding:0 9px}
+  header .choices button:focus-visible{outline-offset:-3px}
+  .wrap:has(#recent:not([hidden])) #examples{display:none}
+  #recent{display:flex;align-items:center;gap:6px}
+  #recent h2{font-size:13px;flex:none}
+  #version{display:block;font-size:11px;white-space:nowrap}
+  main{width:calc(100% - 24px);padding:0 0 12px;font-size:13px;line-height:1.4}
+  h2{font-size:16px;font-weight:700;margin:0;padding:8px 0}
+  p,small,.small{font-size:12px;margin:0}
+  article{margin:0;padding:6px 0 0;border-width:1px}
+  article+article{margin-top:12px;padding-top:12px}
+  .intro{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px 6px}
+  .intro .line,.intro p{display:contents}
+  h3{font-size:var(--name,18px);min-width:0;line-height:1.3;font-weight:900}
+  .intro h3{grid-area:1/1/2/-1;margin-right:44px}
+  .tag{margin:0;padding:2px 6px;font-size:13px;white-space:nowrap}
+  .intro .tag{grid-column:3;grid-row:1;justify-self:end}
+  .stats{grid-area:2/1;font-size:13px;white-space:nowrap;min-width:0}
+  .intro button{grid-area:2/2;height:32px}
+  .intro .check{grid-area:2/3}
+  .check{gap:3px;height:32px}
+  .check input{width:18px;height:18px;margin:0;padding:0}
+  [role=status],.distribution{grid-column:1/-1}
+  .distribution{font-size:13px;line-height:1.4}
+  .overflow .frequency{display:none}
+  .overflow .moved{display:inline}
+  .edition{grid-template-columns:minmax(0,1fr) auto auto;gap:0 6px;align-items:center;margin-top:6px;padding:0;border:0;white-space:nowrap}
+  .edition b{font-size:var(--name,13px);min-width:0;font-feature-settings:"palt"}
+  .edition [role=status]{white-space:normal}
+  .edition .check{font-size:12px}
+  .edition>span{grid-column:2;grid-row:1;font:12px Arial,sans-serif}
+  .edition .check{grid-column:3;grid-row:1}
+  .areas{margin-top:6px}
+  .grid{gap:6px;margin:6px 0}
+  .month{border-radius:8px}
+  .month h4{height:26px;font-size:14px;line-height:26px;padding:0 9px}
+  .row{padding:0;border:0}
+  .date{display:grid;grid-template-columns:30% 1fr auto;align-items:center;white-space:nowrap;gap:0;padding:0 9px;height:30px;margin:0;border-top:1px solid var(--line)}
+  .date small{font-size:13px}
+  .value{font-size:16px;font-weight:900;color:var(--accent)}
+  .near{font-size:12px;padding:1px 5px}
+  .warn,.review{font-size:12px;padding:4px 8px;margin:0}
+  .weekly:has(.columns b:nth-child(5)){--columns:5}
+  .weekly .row,.columns{display:grid;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));text-align:center;font:700 12.5px/29px Arial,sans-serif;white-space:nowrap}
+  .weekly .row>*,.columns b{height:30px;border-bottom:1px solid var(--line)}
+  .weekly .date{display:block;border-top:0;border-left:1px solid var(--line);padding:0}
+  .weekly .value{font:inherit;color:inherit}
+  .weekly .date>:not(.value){display:none}
+  .weekly .soon{background:#E4506A;color:#21090e}
+  .weekly .row>.warn{grid-column:1/-1;grid-row:2;height:auto;line-height:1.4;white-space:normal}
+  .rates,#bundle>.price-size{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .rates .price-size{display:contents}
+  .rates label,#bundle>.price-size label{flex:1;min-width:0}
+  .rates select,#bundle select{display:block;min-height:40px;height:40px;width:100%;max-width:none;margin:0;padding:0 3px;font-size:16px}
+  .price-size [aria-live],.preview{flex:0 0 100%;min-width:0}
+  .price-size [aria-live]:empty,.preview:empty{display:none}
+  .price-size h4{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;margin:0}
+  .price-size h4 small{white-space:nowrap;font-size:11px}
+  .price-size dl{max-width:none;margin:0;grid-auto-rows:26px;align-items:center;gap:0 6px;font-size:14px}
+  .lists{position:relative;padding-top:36px;margin-top:6px}
+  summary{height:36px;line-height:36px;padding:0}
+  .lists summary{position:absolute;top:0;left:0;width:calc(50% - 3px);letter-spacing:-.03em}
+  .lists details+details summary{left:auto;right:0}
+  .lists details[open]>div{padding-top:6px}
+  td,th{height:32px;padding:0}
+  .compact{font:12px Arial,sans-serif;margin:4px 0}
+  .compact [colspan]{font-feature-settings:"palt";letter-spacing:-.025em}
+  .price-size h4 span{font-feature-settings:"palt"}
+  .price-size h4 .jobName{font:700 12px Arial,sans-serif;letter-spacing:-.05em}
+  #bundle{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px}
+  #bundle>div{grid-column:1/-1;min-width:0}
+  #bundle>.price-size{margin:0}
+  #bundle article{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center}
+  #bundle article>*{grid-column:1/-1;min-width:0}
+  #bundle .line{margin:0;gap:6px}
+  #bundle .line.heading{margin:0;gap:6px}
+  #bundle .heading h3{flex:1}
+  #bundle .line:not(.heading,.single){margin-top:6px}
+  #bundle .line:not(.heading) b{flex:1}
+  #bundle article:has(.single) .heading{grid-area:1/1}
+  #bundle .single{grid-area:1/2}
+  #bundle .region{font-size:13px}
+  #bundle h4{margin:4px 0 0}
+  #bar{height:48px;flex-wrap:nowrap;padding:0 4px;font-size:13px;white-space:nowrap}
+  #bar button{height:34px;padding:0 7px}
+  body.selected #page{padding-bottom:48px}
+}
+@container(max-width:355px){
+  .edition{margin-inline:-6px;column-gap:6px}
+  .edition b{letter-spacing:-.06em}
+  .edition .check{gap:2px}
+  .edition .check input{width:16px;height:16px}
+  .price-size h4{font:700 12px/1.4 Arial,sans-serif;letter-spacing:-.03em}
+  .intro button{padding-inline:5px}
+}
+</style>
+<script src="search.js"></script>
+<script src="export.js"></script>
+</head>
+<body>
+<div id="mode" role="group" aria-label="表示切替">
+<button id="desktop" aria-pressed="true">パソコン表示</button>
+<button id="mobile" aria-pressed="false">スマホ表示</button>
+</div>
+<div id="frame"><div id="viewport"><div id="page">
+<header><div class="wrap">
+<h1>全国の<wbr>ハッピーメディアを<wbr>検索する</h1>
+<p class="lead">住所から該当情報誌、発行スケジュール、料金が調べられます</p>
+<form><input id="q" type="search" aria-label="住所または媒体名" placeholder="住所または媒体名" autocomplete="off"><button>調べる</button></form>
+<div class="choices" id="examples"></div>
+<section id="recent" hidden></section>
+<small id="version"></small>
+</div></header>
+<main aria-live="polite" id="results">データを読み込んでいます。</main>
+<main id="bundle" hidden></main>
+</div></div>
+<div id="bar" hidden></div>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const input=$('q'),out=$('results');
+let data,q='',today;
+let priceSize='';
+const wide=window.matchMedia?.('(min-width:800px)'),viewport=$('viewport');
+let mobile=false,framed=false;
+function scrollSource(){
+  const el=framed?viewport:window;
+  const top=()=>framed?viewport.getBoundingClientRect().top:0;
+  const y=()=>framed?viewport.scrollTop:window.scrollY;
+  return {
+    capture(){
+      const offset=y();
+      if(offset>0){
+        const edge=top();
+        let closest;
+        for(const node of $('page').querySelectorAll?.('header,form,#recent,main h2,article,.edition,.month,.row,tr,.price-size,details,.preview img')||[]){
+          const rect=node.getBoundingClientRect(),delta=rect.top-edge;
+          if(!rect.height||rect.bottom<=edge)continue;
+          if(delta>0&&closest)break;
+          if(!closest||Math.abs(delta)<Math.abs(closest.delta))closest={node,delta,offset};
+        }
+        if(closest)return closest;
+      }
+      return {offset};
+    },
+    restore({node,delta,offset}){
+      el.scrollTo(0,node?.isConnected?y()+node.getBoundingClientRect().top-top()-delta:offset);
+    },
+    reveal(node){
+      if(framed)el.scrollTo(0,y()+node.getBoundingClientRect().top-top()-16);
+      else node.scrollIntoView({block:'start'});
+    }
+  };
+}
+function displayMode(value){
+  mobile=value;
+  const next=mobile&&!!wide?.matches;
+  $('desktop').setAttribute('aria-pressed',String(!next));
+  $('mobile').setAttribute('aria-pressed',String(next));
+  if(next===framed)return;
+  const position=scrollSource().capture();
+  framed=next;
+  document.body.classList.toggle('phone',framed);
+  scrollSource().restore(position);
+}
+$('desktop').onclick=()=>displayMode(false);
+$('mobile').onclick=()=>displayMode(true);
+wide?.addEventListener('change',()=>displayMode(mobile));
+
+// フォントや表示幅によって収まらない文字列だけ横幅を調整する。
+function fitCells(table){
+  if(!table.clientWidth)return;
+  if($('page').clientWidth<=600){
+    for(const span of table.querySelectorAll('th>span,td>span')){
+      span.style.marginInline=span.style.transform='';
+    }
+    return;
+  }
+  for(const span of table.querySelectorAll('th>span,td>span')){
+    const available=span.parentElement.clientWidth-2;
+    const width=span.offsetWidth;
+    span.style.marginInline=Math.min(0,(available-width)/2)+'px';
+    span.style.transform='scaleX('+Math.min(1,available/width)+')';
+  }
+}
+const resize=window.ResizeObserver&&new ResizeObserver(entries=>{
+  for(const entry of entries)fitCells(entry.target);
+});
+document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('table').forEach(fitCells));
+// フォント・選択・表示幅の変更後に、折り返す前の文字幅で判定する。
+function arrange(el){
+  if(!el.clientWidth||$('page').clientWidth>600)return;
+  if(el.matches('.stats')){
+    const intro=el.closest('.intro');
+    intro.classList.remove('overflow');
+    intro.classList.toggle('overflow',el.scrollWidth>el.clientWidth);
+    return;
+  }
+  const edition=el.matches('.edition>b');
+  const width=el.clientWidth;
+  el.style.whiteSpace='nowrap';
+  const measure=n=>{
+    el.style.setProperty('--name',n+'px');
+    return el.scrollWidth;
+  };
+  const size=edition?(measure(13)>width?12:13):headingSize(width,measure);
+  el.style.whiteSpace='';
+  el.style.setProperty('--name',size+'px');
+}
+const layout=window.ResizeObserver&&new ResizeObserver(entries=>entries.forEach(e=>arrange(e.target)));
+document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('article h3,.stats,.edition>b.phoneText').forEach(arrange));
+const sizes=new Map(),priceViews=[];
+function setPriceSize(value){
+  priceSize=sizes.has(value)?value:'';
+  try{localStorage.setItem('priceSize',priceSize)}catch{}
+  for(const update of priceViews)update();
+}
+function add(parent,tag,value,cls){
+  const el=document.createElement(tag);
+  if(tag==='table')resize?.observe(el);
+  if(value!=null){
+    if(resize&&(tag==='td'||tag==='th'))add(el,'span',value);
+    else el.textContent=value;
+  }
+  if(cls)el.className=cls;
+  parent.append(el);
+  return el;
+}
+function choices(parent,items){
+  for(const item of items)add(parent,'button',item).onclick=()=>{input.value=item;run()};
+}
+function variants(el,full,short){
+  el.replaceChildren();
+  add(el,'span',full,'wideText');
+  add(el,'span',short,'phoneText');
+  return el;
+}
+function renderRow(box,e,m,multiple,modelRow,withStart){
+  const row=add(box,'div',null,'row');
+  if(multiple)add(row,'b',e.label,'wideText');
+  if(modelRow)add(row,'span',modelRow.cells[0],'phoneText');
+  const vc=m.name.startsWith('ゆいまる')?e.month>='2027-02':m.kind==='VC';
+  const fields=[['deadline','申込締切'],['close',vc?'校了日（データ入稿締切）':'校了日'],['publish','発行日']];
+  if(withStart||e.start&&e.start!==e.publish)fields.splice(modelRow?2:3,0,['start','配布開始']);
+  for(const [key,label] of fields){
+    const line=add(row,'div',null,'date'),iso=e[key];
+    if(key==='start')line.className+=' phoneText';
+    variants(add(line,'small'),label,label.split('（')[0]);
+    if(iso){
+      const days=(Date.parse(iso)-Date.parse(today))/86400000;
+      if(key!=='start')add(line,'strong',format(iso),'wideText');
+      add(line,'span',compactDate(iso),'phoneText value');
+      if(modelRow&&days>=0&&days<=7)line.className+=' soon';
+      const state=add(line,'span',null,days>=0&&days<=7&&key!=='publish'?'near':'small');
+      if(days<0&&key==='deadline'){
+        variants(state,'申込締切済み','済');
+        state.setAttribute('aria-label','申込締切済み');
+      }else state.textContent=days<0?'経過':days?'あと'+days+'日':'本日';
+    }else{
+      add(line,'b',dateText(e,key),'value');
+    }
+    if(key==='deadline'&&iso&&e.deadlineRule)add(line,'small',e.deadlineRule+'で計算','wideText');
+  }
+  if(e.start&&e.start!==e.publish)add(row,'small','配布開始 '+format(e.start),'wideText');
+  if(e.flags.length)add(row,'div',reviewText(e),'warn');
+}
+function sectionRow(table,text,count){
+  const cell=add(add(table,'tr'),'th',text);
+  cell.setAttribute('colspan',String(count));
+}
+function rateTable(area,plan,values){
+  area.replaceChildren();
+  const table=add(add(area,'div',null,'scroll'),'table'),head=add(table,'tr');
+  for(const col of ['サイズ',...tierLabels])add(head,'th',col);
+  let previous;
+  plan.columns.forEach((column,i)=>{
+    const [size,section]=column.split(' ');
+    if(section&&section!==previous)sectionRow(table,section,6);
+    previous=section;
+    const tr=add(table,'tr');
+    add(tr,'th',size.replace('／対向裏',''));
+    for(const row of values)add(tr,'td',row[i].toLocaleString('ja-JP'));
+  });
+  if(plan===data.prices)add(area,'p','※表2・3対向は対向裏も同額','small');
+  add(area,'p',tierNote,'small');
+  add(area,'p',plan.note,'small');
+}
+function sizePicker(field,used){
+  const p=data.prices,job=data.machijob;
+  const label=add(field,'label');
+  add(label,'span','サイズを選んで料金を見る','wideText');
+  const sizeSelect=add(label,'select');
+  sizeSelect.setAttribute('aria-label','サイズを選んで料金を見る');
+  add(sizeSelect,'option','サイズを選択').value='';
+  for(const [type,label,plan] of [['ad','通常広告',p],['job','求人広告 まちJOB',job]]){
+    const group=add(sizeSelect,'optgroup');
+    group.label=label;
+    for(const size of plan.columns)add(group,'option',size).value=type+':'+size;
+  }
+  sizeSelect.value=priceSize;
+  sizeSelect.onchange=()=>{setPriceSize(sizeSelect.value);used()};
+  return sizeSelect;
+}
+function prices(box,editions,used){
+  const p=data.prices,job=data.machijob;
+  const options=editions.flatMap(m=>priceOptions(m,p));
+  if(!options.length)return add(box,'p','料金は担当者に確認','small');
+  const controls=add(box,'div',null,'rates');
+  add(controls,'b','料金','phoneText');
+  if(options.length>1){
+    const label=add(controls,'label');
+    add(label,'span','料金を表示する版　','wideText');
+    const selector=add(label,'select');
+    selector.setAttribute('aria-label','料金を表示する版');
+    options.forEach((o,i)=>{add(selector,'option',o.label+'（'+o.rank+'）').value=String(i)});
+    selector.onchange=()=>{draw(options[Number(selector.value)]);used()};
+  }
+  const field=add(controls,'div',null,'price-size');
+  const sizeSelect=sizePicker(field,used);
+  const result=add(field,'div');
+  result.setAttribute('aria-live','polite');
+  let plans;
+  function updateSize(){
+    sizeSelect.value=priceSize;
+    result.replaceChildren();
+    if(!priceSize)return;
+    const {type,index}=sizes.get(priceSize);
+    const {plan,rows,caption}=plans[type];
+    const name=(type==='job'?'まちJOB ':'')+plan.columns[index];
+    const head=add(result,'h4');
+    add(head,'span',name+'の料金（'+caption+'）','wideText');
+    const shortName=type==='job'?name.replaceAll(' ',''):name;
+    add(head,'span',shortName+'（ランク'+plans.rank+'）',type==='job'?'phoneText jobName':'phoneText');
+    if(rows[0][index]!=='設定なし')add(head,'small','税別・1回掲載あたり','phoneText');
+    if(rows[0][index]==='設定なし')return add(result,'p','この版では設定なし');
+    const list=add(result,'dl');
+    rows.forEach((row,i)=>{
+      add(list,'dt',plan.tiers[i]);
+      add(list,'dd',row[index].toLocaleString('ja-JP')+'円');
+    });
+    add(result,'p','1回掲載あたり・税別','small wideText');
+  }
+  priceViews.push(updateSize);
+  const lists=add(box,'div',null,'lists');
+  const regular=add(lists,'details'),title=add(regular,'summary'),area=add(regular,'div');
+  const jobs=add(lists,'details'),jobTitle=add(jobs,'summary'),jobArea=add(jobs,'div');
+  function draw({rank,values}){
+    const caption=rankCaption(rank,p);
+    variants(title,'2027年1月からの広告料金（'+caption+'）','料金一覧（ランク'+rank+'）');
+    rateTable(area,p,values);
+    add(area,'p','フリー広告のデザイン費（データ支給の場合は不要）　'+Object.entries(p.designFee).map(([size,fee])=>size+' '+fee.toLocaleString('ja-JP')+'円').join(' ／ '),'small');
+    const band=['D','E','F'].includes(rank)?'DEF':rank;
+    variants(jobTitle,'求人広告 まちJOBの料金（'+job.labels[band]+'）','まちJOB料金一覧');
+    rateTable(jobArea,job,job.ranks[band]);
+    add(area,'p','2027年1月からの広告料金（'+caption+'）','phoneText');
+    add(jobArea,'p','求人広告 まちJOBの料金（'+job.labels[band]+'）','phoneText');
+    plans={rank,ad:{plan:p,rows:values,caption},job:{plan:job,rows:job.ranks[band],caption:job.labels[band]}};
+    updateSize();
+  }
+  for(const d of [regular,jobs])d.ontoggle=()=>{if(d.open)used()};
+  draw(options[0]);
+}
+function card(editions,used){
+  const m=editions[0],grouped=editions.length>1;
+  const heading=headingFor(editions);
+  const box=add(out,'article'),top=add(box,'div',null,'intro'),line=add(top,'div',null,'line');
+  add(line,'h3',heading);
+  const copy=variants(add(line,'button'),'日程をコピー','コピー');
+  copy.setAttribute('aria-label','日程をコピー');
+  checkbox(line,editions,used);
+  const info=add(top,'p');
+  const yui=m.name.startsWith('ゆいまる');
+  const current=currentKind(m);
+  add(info,'span',current,'tag');
+  const stats=add(info,'b',null,'stats');
+  if(!grouped)add(stats,'span',m.copies.toLocaleString('ja-JP')+'部');
+  variants(add(stats,'span',null,'frequency'),(grouped?'':'　')+m.frequency,(grouped?'':'・')+m.frequency);
+  const distribution=add(top,'div',null,'distribution');
+  add(distribution,'span',m.frequency+'　','moved');
+  const areas=grouped?document.createElement('details'):null;
+  if(areas)areas.className='phoneText areas';
+  if(areas){
+    add(areas,'summary','配布地域を見る');
+    areas.ontoggle=()=>{if(areas.open)used()};
+  }
+  for(const v of editions){
+    const item=grouped?add(box,'div',null,'edition'):box;
+    if(grouped){
+      add(item,'b',v.name,'wideText');
+      const name=add(item,'b',editionName(v),'phoneText');
+      name.setAttribute('aria-label',v.name);
+      add(item,'span',v.copies.toLocaleString('ja-JP')+'部');
+    }
+    const region=regionText(v);
+    const detail=region+(v.frequency!==m.frequency?'　'+v.frequency:'');
+    if(grouped){
+      add(item,'div','配布地域　'+detail,'wideText');
+      add(areas,'p',editionName(v)+'　'+detail);
+    }else{
+      add(distribution,'span','配布地域　'+detail,'wideText');
+      add(distribution,'span','配布　'+detail,'phoneText');
+    }
+    if(v.name.startsWith('Wao!Club'))add(item,'small','ガイド原文　'+v.region);
+    if(grouped)checkbox(item,[v],used);
+    const partial=v.partial.length?v.partial:v.areas.filter(a=>a.partial).map(a=>a.note);
+    if(partial.length&&(grouped||v.partial.length)){
+      const note='一部地域のみ　'+partial.join('、');
+      add(item,'small',note,grouped?'wideText':'');
+      if(grouped)add(areas,'small',note);
+    }
+    if(grouped)layout?.observe(item.querySelector('b.phoneText'));
+  }
+  if(areas)box.append(areas);
+  layout?.observe(stats);
+  layout?.observe(line.querySelector('h3'));
+  const notes=[...new Set(editions.flatMap(v=>v.notes))];
+  for(const n of notes)add(box,'p',n,'small');
+  const content=add(box,'div'),grid=add(content,'div',null,'grid');
+  const multi=!yui&&new Set(m.issues.map(e=>e.label)).size>1;
+  const model=scheduleTable(m),rows=model.rows.filter(r=>r.cells);
+  const tabular=model.headers[0]==='区分';
+  for(const g of m.months){
+    const col=add(grid,'section',null,'month');
+    add(col,'h4',g.month.replace(/-0?/,'/')+'月号');
+    if(tabular){
+      col.className+=' weekly';
+      const head=add(col,'div',null,'phoneText columns');
+      for(const label of model.headers)add(head,'b',label);
+    }
+    for(const e of g.rows)renderRow(col,e,m,multi,tabular&&rows.shift(),tabular&&model.headers.length===5);
+  }
+  if(m.short)add(content,'p','この先は未掲載');
+  for(const e of m.reviews)add(content,'p',reviewText(e,true),'warn');
+  for(const note of model.notes){
+    if(note==='※この先は未掲載'||(!tabular&&note.endsWith('の申込締切は過ぎています')))continue;
+    add(content,'p',note,'phoneText');
+  }
+  const fallback=add(box,'div');
+  copy.onclick=async()=>{
+    used();
+    const text=editions.map(v=>v.name).join('、')+'\n'+content.innerText+'\n'+notes.join('\n');
+    fallback.replaceChildren();
+    try{await navigator.clipboard.writeText(text);variants(copy,'コピーしました','コピー済')}
+    catch{const t=add(fallback,'textarea');t.readOnly=true;t.value=text;t.setAttribute('aria-label','コピー用の日程');t.select()}
+  };
+  prices(box,yui&&current==='VC'?[]:editions,used);
+}
+const recent=$('recent'),bar=$('bar'),bundle=$('bundle'),index=new Map(),checks=[];
+let historyItems=[],checked=[],undo=null,undoTimer,summary=false,returnPosition={offset:0},restoreSummary=false;
+function readKeys(name){
+  try{
+    const list=JSON.parse(localStorage.getItem(name));
+    if(Array.isArray(list))return list;
+  }catch{}
+  return [];
+}
+function valid(keys){
+  return Array.isArray(keys)?[...new Set(keys.filter(k=>index.has(k)))]:[];
+}
+function persist(name,list){
+  try{localStorage.setItem(name,JSON.stringify(list))}catch{}
+}
+function remember(group){
+  const keys=group.map(mediaKey);
+  historyItems=[keys,...historyItems.filter(item=>JSON.stringify(item)!==JSON.stringify(keys))].slice(0,10);
+  persist('recentMedia',historyItems);
+}
+function chips(){
+  recent.replaceChildren();
+  recent.hidden=!historyItems.length;
+  if(recent.hidden)return;
+  variants(add(recent,'h2'),'最近見た情報誌','最近');
+  const list=add(recent,'div',null,'choices');
+  for(const keys of historyItems){
+    const heading=headingFor(keys.map(k=>index.get(k)));
+    add(list,'button',heading).onclick=()=>{
+      resetResults();
+      const group=resolveMedia(keys,index,data,today);
+      add(out,'h2',heading);
+      card(group,()=>{});
+      remember(group);
+    };
+  }
+  add(list,'button','履歴を消す').onclick=()=>{
+    historyItems=[];
+    persist('recentMedia',[]);
+    chips();
+    input.focus();
+  };
+}
+function checkbox(parent,group,used){
+  const keys=group.map(mediaKey),label=add(parent,'label',null,'check');
+  const field=add(label,'input'),caption=add(label,'span'),notice=add(parent,'small');
+  notice.setAttribute('role','status');
+  field.type='checkbox';
+  function sync(){
+    field.checked=keys.every(k=>checked.includes(k));
+    field.indeterminate=!field.checked&&keys.some(k=>checked.includes(k));
+    const full=field.checked?'追加済み':keys.length>1?'全部の版を追加':'まとめに追加';
+    variants(caption,full,field.checked?'追加済み':'追加');
+    field.setAttribute('aria-label',headingFor(group)+' '+full);
+    notice.textContent='';
+  }
+  checks.push(sync);
+  sync();
+  field.onchange=()=>{
+    used();
+    const next=field.checked?[...new Set([...checked,...keys])]:checked.filter(k=>!keys.includes(k));
+    if(next.length>50){
+      sync();
+      notice.textContent='追加できるのは50誌までです';
+      return;
+    }
+    changeChecked(next);
+  };
+}
+function changeChecked(next,allowUndo=false){
+  clearTimeout(undoTimer);
+  undo=allowUndo?checked:null;
+  checked=next;
+  if(undo)undoTimer=setTimeout(()=>{undo=null;showBar()},6000);
+  persist('checkedMedia',checked);
+  checks.forEach(sync=>sync());
+  showBar();
+  if(summary){
+    if(checked.length)showSummary();
+    else back();
+  }
+}
+function showBar(){
+  bar.hidden=!checked.length&&!undo;
+  document.body?.classList.toggle('selected',!bar.hidden);
+  bar.replaceChildren();
+  if(undo){
+    add(bar,'span','全部外しました');
+    add(bar,'button','元に戻す').onclick=()=>changeChecked(undo);
+  }else if(checked.length){
+    add(bar,'b',checked.length+'誌を選択中');
+    if(!summary)add(bar,'button','まとめを見る').onclick=showSummary;
+    add(bar,'button','全部外す').onclick=()=>changeChecked([],true);
+  }
+}
+function back(){
+  summary=false;
+  showBar();
+  bundle.hidden=true;
+  out.hidden=false;
+  release();
+  bundle.replaceChildren();
+  out.tabIndex=-1;
+  out.focus({preventScroll:true});
+  scrollSource().restore(returnPosition);
+}
+function renderTable(box,model){
+  if(model.notice)return add(box,'p',model.notice,'small');
+  if(model.title)add(box,'h4',model.title);
+  const table=add(box,'table',null,'compact'),header=add(table,'tr');
+  for(const title of model.headers)add(header,'th',title);
+  for(const row of model.rows){
+    if(row.section)sectionRow(table,row.section,model.headers.length);
+    else{
+      const tr=add(table,'tr');
+      row.cells.forEach((text,i)=>add(tr,'td',text,row.expired&&i===1?'expired':''));
+    }
+  }
+  for(const note of model.notes)add(box,'p',note,'small');
+  for(const review of model.reviews||[])add(box,'p',review,'review');
+}
+function showSummary(){
+  if(!summary)returnPosition=scrollSource().capture();
+  summary=true;
+  showBar();
+  out.hidden=true;
+  bundle.hidden=false;
+  release();
+  bundle.replaceChildren();
+  const title=add(bundle,'h2','まとめ　'+checked.length+'誌');
+  title.tabIndex=-1;
+  variants(add(bundle,'button'),'検索結果に戻る','戻る').onclick=back;
+  const items=add(bundle,'div',null,'price-size');
+  const picker=sizePicker(items,render);
+  const generate=add(items,'button','画像で保存','primary');
+  const preview=add(items,'div',null,'preview'),body=add(bundle,'div');
+  let groups;
+  function render(){
+    release();
+    generate.disabled=false;
+    generate.textContent='画像で保存';
+    preview.replaceChildren();
+    body.replaceChildren();
+    picker.value=priceSize;
+    const media=resolveMedia(checked,index,data,localDay());
+    groups=groupEditions(media).map(group=>summaryGroup(group,data,sizes.get(picker.value)));
+    for(const g of groups){
+      const box=add(body,'article');
+      const heading=add(box,'div',null,'line heading');
+      add(heading,'h3',g.heading);
+      add(heading,'span',g.kind,'tag');
+      layout?.observe(heading.querySelector('h3'));
+      for(const v of g.editions){
+        const line=add(box,'div',null,g.editions.length===1?'line single':'line');
+        if(g.editions.length>1){
+          add(line,'b',v.name,'wideText');
+          const short=add(line,'b',editionName({name:v.name}),'phoneText');
+          short.setAttribute('aria-label',v.name);
+        }
+        add(line,'b',v.copies,'wideText');
+        const remove=add(line,'button','外す');
+        remove.setAttribute('aria-label',v.name+'を外す');
+        remove.onclick=()=>changeChecked(checked.filter(k=>k!==v.key));
+        const region=add(box,'p',null,'region');
+        add(region,'b',v.copies+'　','phoneText');
+        add(region,'span',v.region);
+        for(const note of v.notes)add(box,'p',note,'small');
+      }
+      for(const note of g.notes)add(box,'p',note,'small');
+      renderTable(box,g.calendar);
+      if(g.rates)renderTable(box,g.rates);
+    }
+  }
+  render();
+  generate.onclick=()=>makePreview(generate,preview,groups);
+  title.focus({preventScroll:true});
+  scrollSource().reveal(title);
+}
+const downloads=(async()=>{
+  try{return await window.claude?.use?.('downloads')}catch{return null}
+})();
+const urls=[];
+let generation=0;
+function release(){
+  generation++;
+  for(const url of urls)URL.revokeObjectURL(url);
+  urls.length=0;
+}
+window.addEventListener?.('pagehide',event=>{if(!event.persisted)release()});
+async function makePreview(button,preview,groups){
+  if(button.disabled)return;
+  release();
+  const id=generation;
+  button.disabled=true;
+  button.textContent='画像を作成中';
+  preview.replaceChildren();
+  const hint='画像を長押し（パソコンは右クリック）して保存してください';
+  try{
+    const files=await mediaExport.images(groups,localDay(),data.asOf);
+    if(id!==generation)return;
+    const controls=[];
+    for(const [i,file] of files.entries()){
+      const img=add(preview,'img');
+      img.alt='情報誌スケジュール '+(i+1)+'/'+files.length+'　'+groups.map(g=>g.heading).join('、');
+      img.src=URL.createObjectURL(file.blob);
+      urls.push(img.src);
+      const save=add(preview,'button','この画像を保存'),status=add(preview,'p');
+      save.hidden=true;
+      status.setAttribute('role','status');
+      controls.push({save,status,file});
+    }
+    add(preview,'small',hint);
+    const d=await downloads;
+    if(!d?.save||id!==generation)return;
+    for(const {save,status,file} of controls){
+      save.hidden=false;
+      save.onclick=async()=>{
+        if(save.disabled||id!==generation)return;
+        button.disabled=true;
+        controls.forEach(c=>c.save.disabled=true);
+        const message=await mediaExport.save(d,file);
+        if(id!==generation)return;
+        status.textContent=message;
+        for(const c of controls){
+          c.save.disabled=false;
+          c.save.hidden=!message;
+        }
+        button.disabled=false;
+      };
+    }
+    if(files.length===1)await controls[0].save.onclick();
+  }catch{
+    if(id===generation)add(preview,'p','画像を作成できませんでした。もう一度お試しください。');
+  }finally{
+    if(id===generation){button.disabled=false;button.textContent='画像で保存'}
+  }
+}
+function resetResults(){
+  summary=false;
+  showBar();
+  release();
+  bundle.hidden=true;
+  bundle.replaceChildren();
+  out.hidden=false;
+  checks.length=priceViews.length=0;
+  out.replaceChildren();
+  today=localDay();
+}
+function run(restoring=false){
+  q=input.value.trim();
+  try{localStorage.setItem('lastQuery',q)}catch{}
+  if(!data)return;
+  resetResults();
+  if(!q){chips();return}
+  const r=search(q,data,today);
+  if(r.results.length)add(out,'h2',r.title+(r.address?'に届く情報誌 ':' の検索結果 ')+r.results.length+'誌');
+  if(r.notice)add(out,'p',r.notice);
+  if(r.choices.length)choices(add(out,'div',null,'choices'),r.choices);
+  const groups=r.groups||[];
+  if(!restoring&&groups.length<=3)groups.slice().reverse().forEach(remember);
+  chips();
+  for(const group of groups)card(group,()=>{
+    if(groups.length>3){remember(group);chips()}
+  });
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();run()};
+choices($('examples'),['愛知県一宮市','岐阜県大垣市','千葉県船橋市']);
+try{q=localStorage.getItem('lastQuery')||''}catch{}
+try{priceSize=localStorage.getItem('priceSize')||''}catch{}
+input.value=q;
+fetch('data.json').then(r=>r.json()).then(d=>{
+  data=d;
+  for(const [type,plan] of [['ad',d.prices],['job',d.machijob]]){
+    plan.columns.forEach((size,index)=>sizes.set(type+':'+size,{type,index}));
+  }
+  if(!sizes.has(priceSize))priceSize='';
+  variants($('version'),'カレンダー：'+d.asOf.replaceAll('-','/')+'版　エリアガイド：2026年11月末現在',
+    'カレンダー '+d.asOf.split('-').slice(1).map(Number).join('/')+'版 ・ エリアガイド 2026年11月末');
+  for(const m of d.media)index.set(mediaKey(m),m);
+  checked=valid(readKeys('checkedMedia')).slice(0,50);
+  for(const item of readKeys('recentMedia')){
+    const keys=valid(item);
+    if(keys.length&&!historyItems.some(h=>JSON.stringify(h)===JSON.stringify(keys)))historyItems.push(keys);
+    if(historyItems.length===10)break;
+  }
+  showBar();
+  run(true);
+  if(restoreSummary&&checked.length)showSummary();
+}).catch(()=>{out.textContent='日程を読み込めませんでした。ページを再読み込みしてください。'});
+window.claude?.hot?.snapshot(()=>({q,priceSize,summary,mobile}));
+window.claude?.hot?.ready(state=>{
+  displayMode(state?.mobile===true);
+  if(typeof state?.priceSize==='string'){
+    if(data)setPriceSize(state.priceSize);
+    else priceSize=state.priceSize;
+  }
+  restoreSummary=state?.summary===true;
+  if(typeof state?.q==='string'){input.value=state.q;run(true)}
+  if(data&&restoreSummary&&checked.length)showSummary();
+});
+</script>
+</body>
+</html>

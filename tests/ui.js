@@ -1,0 +1,211 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const data=require('../site/data.json');
+class Element {
+  constructor(tag){this.tag=tag;this.children=[];this.textContent=''}
+  append(el){this.children.push(el)}
+  replaceChildren(){this.children=[];this.textContent=''}
+  setAttribute(key,value){this[key]=value}
+  select(){this.selected=true}
+  get innerText(){return [this.textContent,...this.children.map(el=>el.innerText)].join('\n')}
+  all(tag){return [...(this.tag===tag?[this]:[]),...this.children.flatMap(el=>el.all(tag))]}
+}
+const nodes={},form=new Element('form');
+const document={getElementById:id=>nodes[id]??=new Element(id),createElement:tag=>new Element(tag),querySelector:()=>form};
+const saved={priceSize:'unknown'};
+let snapshot,ready;
+const hot={snapshot(fn){snapshot=fn},ready(fn){ready=fn}};
+const ctx=vm.createContext({window:{claude:{hot}},navigator:{},document,fetch:async()=>({json:async()=>data}),
+  localStorage:{getItem:key=>saved[key],setItem:(key,v)=>saved[key]=v}});
+const read=file=>fs.readFileSync(__dirname+'/../site/'+file,'utf8');
+vm.runInContext(read('search.js'),ctx);
+vm.runInContext("localDay=()=> '2026-12-23'",ctx);
+vm.runInContext(read('index.html').split('<script>')[1].split('</script>')[0],ctx);
+setImmediate(async()=>{
+  const out=nodes.results;
+  const rates=el=>el.all('details').filter(d=>d.className!=='phoneText areas');
+  function run(q){nodes.q.value=q;form.onsubmit({preventDefault(){}});return out.innerText}
+  assert.match(run('愛知県一宮市'),/愛知県一宮市に届く情報誌 1誌/);
+  assert.match(out.innerText,/申込締切済み/);
+  assert.match(out.innerText,/12\/25（金）/);
+  await out.all('button')[0].onclick();
+  const t=out.all('textarea')[0];
+  assert.ok(t.selected&&t.value.includes('1/19（火）'));
+  assert.match(run('岐阜市'),/2027年1月からの広告料金/);
+  assert.equal(rates(out)[0].all('td').length,45);
+  assert.equal(rates(out)[1].all('td').length,35);
+  assert.match(run('宗像市'),/校了日の5日前で計算/);
+  assert.match(run('宮古島市'),/要確認.*11\/31/);
+  assert.match(run('古河市'),/校了日（データ入稿締切）/);
+  assert.equal(saved.lastQuery,'古河市');
+  assert.match(run('千葉県船橋市'),/千葉県船橋市に届く情報誌 8誌/);
+  assert.match(out.innerText,/ちいき新聞（8版）/);
+  assert.match(out.innerText,/校了日（データ入稿締切）/);
+  assert.equal(out.all('article').length,1);
+  assert.equal(out.all('h4').length,3);
+  assert.equal(out.all('div').filter(e=>e.className==='edition').length,8);
+  assert.match(out.innerText,/料金は担当者に確認/);
+  assert.equal(out.all('table').length,0);
+  assert.match(run('ARIFT仙台北版'),/2営業日前/);
+  assert.doesNotMatch(out.innerText,/17:00|12:00/);
+  assert.match(out.innerText,/料金は担当者に確認/);
+  assert.match(run('ゆいまる'),/2027\/2月号よりVC誌/);
+  assert.doesNotMatch(out.innerText,/1月号まで直営|ゆいまる（VC誌）/);
+  assert.match(out.innerText,/校了日（データ入稿締切）/);
+  assert.equal(out.all('table').length,0);
+  assert.equal(run('HANAMARU').match(/休刊/g).length,1);
+  assert.doesNotMatch(out.innerText,/はなまる設置版の日程/);
+  assert.match(out.innerText,/はなまる設置版/);
+  assert.match(run('江南市'),/2027年1月からの広告料金（ランクD：45,000部以上）/);
+  assert.ok(out.innerText.includes(data.prices.note));
+  assert.ok(out.innerText.includes('1P 30,000円'));
+  function select(i){
+    const el=out.all('select')[0];
+    el.value=String(i);
+    el.onchange();
+  }
+  run('くれよん');
+  assert.equal(out.all('article').length,4);
+  select(2);
+  assert.match(out.all('article')[0].innerText,/ランクC：65,000部以上/);
+  run('かにさんくらぶ');
+  select(1);
+  assert.equal(out.all('td').filter(e=>e.textContent==='設定なし').length,15);
+  select(0);
+  assert.doesNotMatch(out.innerText,/設定なし/);
+  function checkTables(article,rank){
+    const [regular,jobs]=rates(article);
+    const job=data.machijob;
+    const band='DEF'.includes(rank)?'DEF':rank;
+    assert.match(regular.innerText,new RegExp('ランク'+rank+'：'));
+    assert.equal(jobs.all('summary')[0].children[0].textContent,'求人広告 まちJOBの料金（'+job.labels[band]+'）');
+    assert.ok(jobs.innerText.includes(job.note));
+    assert.deepEqual(jobs.all('td').map(c=>c.textContent),job.columns.flatMap((_,i)=>job.ranks[band].map(row=>row[i].toLocaleString('ja-JP'))));
+  }
+  assert.deepEqual(data.machijob,require('../config/machijob_2027.json'));
+  for(const [query,tier,size,yen] of [
+    ['一宮市',0,'1P','665,000'],['江南市',0,'1/15枠','39,000'],
+    ['清須市',4,'2/5枠','167,000'],['つぅぴーす',0,'1/30枠','30,000'],['むなふ',1,'1/2枠','221,000']
+  ]){
+    run(query);
+    const table=rates(out)[1].all('table')[0];
+    const row=table.all('tr').find(r=>r.children[0].textContent===size);
+    assert.equal(row.all('td')[tier].textContent,yen,query);
+  }
+  for(const [prefix,options] of Object.entries(data.prices.editionRanks)){
+    run(prefix);
+    Object.values(options).forEach((rank,i)=>{select(i);checkTables(out,rank)});
+  }
+  run('くれよん');
+  for(const [i,rank] of ['D','D','C'].entries()){
+    select(i);
+    checkTables(out.all('article')[0],rank);
+  }
+  const times=/(?:17|12)[:：]00|記載なし/;
+  let copied;
+  ctx.navigator.clipboard={writeText:async text=>{copied=text}};
+  const picker=article=>article.all('optgroup').length?article.all('select').at(-1):null;
+  function change(el,value){el.value=value;el.onchange()}
+  const amounts=article=>article.all('dd').map(el=>el.textContent);
+  run('江南市');
+  assert.equal(picker(out).value,'');
+  assert.equal(out.all('dl').length,0);
+  change(picker(out),'ad:本文1P');
+  assert.deepEqual(amounts(out),['384,000円','304,000円','288,000円','272,000円','233,000円']);
+  assert.ok(out.innerText.includes('本文1Pの料金（ランクD：45,000部以上）'));
+  assert.equal(saved.priceSize,'ad:本文1P');
+  const state=snapshot();
+  assert.equal(state.priceSize,'ad:本文1P');
+  run('一宮市');
+  assert.equal(amounts(out)[0],'639,000円');
+  run('清須市');
+  change(picker(out),'ad:表4');
+  assert.equal(amounts(out)[4],'533,000円');
+  run('かにさんくらぶ');
+  select(1);
+  assert.match(out.innerText,/この版では設定なし/);
+  assert.deepEqual(amounts(out),[]);
+  ready(state);
+  assert.equal(amounts(out)[0],'384,000円');
+  change(picker(out),'job:1/15枠 フォーマット');
+  assert.equal(amounts(out)[0],'39,000円');
+  assert.ok(out.innerText.includes('まちJOB 1/15枠 フォーマットの料金（65,000部未満）'));
+  ready({q:'GiFUTO'});
+  assert.equal(picker(out).value,'job:1/15枠 フォーマット');
+  change(picker(out),'ad:本文1P');
+  for(const [i,amount] of ['639,000円','523,000円','480,000円'].entries()){
+    select(i);
+    assert.equal(amounts(out)[0],amount);
+  }
+  run('くれよん');
+  const cards=out.all('article');
+  change(picker(cards.at(-1)),'ad:表4');
+  cards.forEach((card,i)=>{
+    assert.equal(out.all('article')[i],card);
+    assert.equal(picker(card).value,'ad:表4');
+    assert.equal(amounts(card)[0],card.all('td')[0].textContent+'円');
+  });
+  let editions=0;
+  function checkSizes(article){
+    const size=picker(article);
+    const groups=size.all('optgroup');
+    assert.deepEqual(groups.map(g=>g.label),['通常広告','求人広告 まちJOB']);
+    assert.deepEqual(groups.map(g=>g.children.length),[9,7]);
+    const live=article.all('div').find(el=>el['aria-live']==='polite');
+    const edition=article.all('select').find(el=>el!==size);
+    for(let i=0;i<(edition?.children.length??1);i++){
+      if(edition)change(edition,String(i));
+      editions++;
+      rates(article).forEach((details,k)=>{
+        const [head,...rows]=details.all('tr');
+        const plan=k?data.machijob:data.prices;
+        assert.deepEqual(head.children.map(c=>c.textContent),['サイズ','1回','3〜5回','6〜8回','9〜11回','12回以上']);
+        const sizes=rows.filter(row=>row.children.length===6);
+        assert.equal(sizes.length,plan.columns.length);
+        assert.deepEqual(rows.filter(r=>r.children.length===1).map(r=>r.children[0].textContent),k?['オールフリー','フォーマット']:[]);
+        sizes.forEach((row,j)=>{
+          const value=(k?'job:':'ad:')+plan.columns[j];
+          assert.equal(row.children[0].textContent,plan.columns[j].split(' ')[0].replace('／対向裏',''));
+          assert.equal(groups[k].children[j].value,value);
+          change(size,value);
+          for(const cell of row.children){
+            const text=cell.textContent;
+            assert.ok(text.length<=20&&!/[\r\n]/.test(text));
+            const width=Array.from(text).reduce((n,c)=>n+(/[a-z0-9]/i.test(c)?0.6:/[,/]/.test(c)?1/3:1),0);
+            assert.ok(width*15<=92,text);
+          }
+          const expected=row.all('td').map(c=>c.textContent);
+          if(expected.every(v=>v==='設定なし')){
+            assert.match(live.innerText,/この版では設定なし/);
+            assert.deepEqual(amounts(live),[]);
+          }else{
+            assert.deepEqual(amounts(live),expected.map(v=>v+'円'));
+            assert.deepEqual(live.all('dt').map(el=>el.textContent),plan.tiers);
+            assert.match(live.innerText,/1回掲載あたり・税別/);
+          }
+        });
+      });
+    }
+  }
+  for(const m of data.media){
+    assert.ok(run(m.name).includes(m.name),m.name);
+    assert.doesNotMatch(out.innerText,times);
+    for(const article of out.all('article')){
+      copied=null;
+      await article.all('button')[0].onclick();
+      assert.ok(copied);
+      if(m.name.startsWith('GiFUTO'))assert.match(copied,/※要確認/);
+      assert.doesNotMatch(copied,times);
+      assert.doesNotMatch(copied,/サイズを選んで料金を見る|1回掲載あたり・税別|[0-9,]+円/);
+      if(m.name.startsWith('ARIFT'))assert.match(copied,/2営業日前/);
+    }
+    if(m.kind==='VC'||!m.rank||m.name.startsWith('ゆいまる'))assert.equal(rates(out).length,0,m.name);
+    else checkTables(out,m.rank);
+    for(const article of out.all('article')){
+      if(rates(article).length)checkSizes(article);
+      else assert.equal(picker(article),null,m.name);
+    }
+  }
+  console.log('Node OK: サイズ別料金・延べ'+editions+'版×16サイズ・全カード同期・検索とhot復元');
+  console.log('Node OK: まちJOB 5件・全版連動・171誌の表示とコピーの時刻除外');
+  console.log('Node OK: 簡易DOM・171誌・日付・料金表・コピー代替表示');
+});

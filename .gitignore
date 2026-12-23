@@ -1,0 +1,10 @@
+# 許可したものだけを入れる
+/*
+!/.gitignore
+!/README.md
+!/build.py
+!/config/
+!/site/
+!/tests/
+__pycache__/
+*.pyc

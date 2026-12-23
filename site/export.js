@@ -1,0 +1,162 @@
+'use strict';
+const mediaExport=(()=>{
+  const top=136,gap=48,limit=4000-top-gap,width=984;
+  const teal='#1F5C63',ink='#143f44',green='#E9F4F2';
+  const estimate=(s,size)=>Array.from(s).reduce((w,ch)=>w+size*(ch<='~' ? 0.55 : 1),0);
+  function lines(text,width,size,bold,measure=estimate){
+    const result=[];
+    let line='';
+    const fits=s=>measure(s,size,bold)<=width;
+    function append(word){
+      if(line&&!fits(line+word)){result.push(line);line=''}
+      line+=word;
+    }
+    for(const word of text.match(/(?:[!-~]+|[^\n])[、。）・]*/gu)||[]){
+      if(fits(word))append(word);
+      else for(const part of word.match(/.[、。）・]*/gu))append(part);
+    }
+    if(line)result.push(line);
+    return result;
+  }
+  function rowsFor(group,measure=estimate){
+    const rows=[];
+    const part=(text,size=24,bold=false)=>({text,size,bold});
+    function grid(type,cells,height,bg='',expired=false){
+      const w=width/cells.length;
+      const runs=cells.map((text,i)=>({
+        ...part(text,height===76?30:24,true),x:(i+.5)*w,y:height/2,align:'center',max:w-6,
+        color:expired&&i===1?'#627475':ink
+      }));
+      rows.push({type,height,runs,bg,columns:cells.length});
+    }
+    function table(model,isPrice=false){
+      if(model.notice)return paragraph(model.notice,'price',24,true,16);
+      if(model.title){paragraph(model.title,isPrice?'price':'year',isPrice?26:24,true,isPrice?18:10);rows.at(-1).height+=6}
+      grid(isPrice?'tiers':'schedule',model.headers,56,green);
+      for(const row of model.rows){
+        if(row.section)grid('section',[row.section],52,'#F0F7F6');
+        else grid(isPrice?'amount':'issue',row.cells,76,'',row.expired);
+        rows.at(-1).monthStart=row.monthStart;
+      }
+      model.notes.forEach((note,i)=>paragraph(note,'info',24,false,i?0:8));
+      for(const review of model.reviews||[])paragraph(review,'review');
+    }
+    function paragraph(text,type='info',size=24,bold=false,before=0){
+      const warn=type==='review',inset=warn?12:0,h=size+6;
+      const runs=lines(text,width-2*inset,size,bold,measure).map((value,i)=>({
+        ...part(value,size,bold),x:inset,y:before+inset+h*(i+.5),color:warn?'#7A1328':ink
+      }));
+      rows.push({type,runs,height:before+2*inset+h*runs.length,bg:warn?'#FDE8EC':''});
+    }
+    const badge=measure(group.kind,24,true)+24;
+    const names=lines(group.heading,width-badge-16,38,true,measure);
+    const runs=names.map((name,i)=>({...part(name,38,true),x:0,y:52+i*44}));
+    const last=runs.at(-1);
+    runs.push({...part(group.kind,24,true),x:measure(last.text,38,true)+28,y:last.y,badge});
+    rows.push({type:'heading',runs,height:30+44*names.length+12,rule:2});
+    for(const v of group.editions){
+      paragraph((group.editions.length>1?v.name+'　':'')+v.copies+'　'+v.region,'edition',24,true);
+      for(const note of v.notes)paragraph(note);
+    }
+    for(const note of group.notes)paragraph(note);
+    table(group.calendar);
+    if(group.rates)table(group.rates,true);
+    return rows;
+  }
+  function paginate(blocks){
+    const pages=[];
+    const sum=rows=>rows.reduce((n,r)=>n+r.height,0);
+    function place(rows){
+      const height=sum(rows);
+      if(height>limit)throw Error('月号が画像の高さを超えています');
+      let page=pages.at(-1);
+      if(!page||page.height+gap+height>4000){
+        page={height:top+gap,rows:[]};
+        pages.push(page);
+      }else page.height+=gap;
+      page.rows.push(...rows);
+      page.height+=height;
+    }
+    for(const rows of blocks){
+      if(sum(rows)<=limit){place(rows);continue}
+      const starts=rows.flatMap((r,i)=>r.monthStart?[i]:[]);
+      const prefix=rows.slice(0,starts[0]);
+      let chunk=prefix;
+      starts.forEach((start,i)=>{
+        const month=rows.slice(start,starts[i+1]);
+        if(chunk!==prefix&&sum(chunk)+sum(month)>limit){place(chunk);chunk=prefix}
+        chunk=chunk.concat(month);
+      });
+      place(chunk);
+    }
+    return pages;
+  }
+  async function fonts(){
+    const fallback='sans-serif',family='"Zen Kaku Gothic New",sans-serif';
+    if(!document.fonts)return fallback;
+    let timer;
+    try{
+      return await Promise.race([new Promise(resolve=>{timer=setTimeout(()=>resolve(fallback),3000)}),
+        (async()=>{
+          await Promise.all([500,700].map(w=>document.fonts.load(w+' 30px "Zen Kaku Gothic New"','情報誌スケジュール123')));
+          await document.fonts.ready;
+          return family;
+        })()]);
+    }catch{return fallback}finally{clearTimeout(timer)}
+  }
+  async function images(groups,day,asOf){
+    const family=await fonts(),canvas=document.createElement('canvas');
+    canvas.width=1080;
+    const c=canvas.getContext('2d');
+    function font(size,bold){c.font=(bold?'700 ':'500 ')+size+'px '+family}
+    function measure(s,size,bold){font(size,bold);return c.measureText(s).width}
+    const pages=paginate(groups.map(g=>rowsFor(g,measure))),files=[];
+    for(const [i,page] of pages.entries()){
+      canvas.height=page.height;
+      c.textBaseline='middle';
+      function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+      function draw(s,x,y,size,bold=true,color=ink,align='left',max=984){
+        font(size,bold);c.fillStyle=color;c.textAlign=align;c.fillText(s,x,y,max);
+      }
+      rect(0,0,1080,page.height,'white');
+      rect(0,0,1080,88,'#FFF6B8');
+      draw('情報誌スケジュール',48,44,40);
+      const created=day.replaceAll('-','/')+' 作成';
+      draw(created,1032,44,26,true,ink,'right');
+      if(pages.length>1)draw((i+1)+'/'+pages.length,1008-measure(created,26,true),44,26,true,ink,'right');
+      draw('カレンダー：'+asOf.replaceAll('-','/')+'版',48,112,24);
+      let y=top;
+      for(const r of page.rows){
+        if(r.type==='heading'&&y>top)y+=gap;
+        if(r.bg)rect(48,y,width,r.height,r.bg);
+        if(r.columns){
+          const line='#C9DBDA';
+          rect(48,y,width,1,line);
+          rect(48,y+r.height-1,width,1,line);
+          for(let i=0;i<r.columns;i++)rect(48+Math.round(i*width/r.columns),y,1,r.height,line);
+          rect(48+width-1,y,1,r.height,line);
+        }
+        if(r.rule)rect(48,y,width,r.rule,r.rule===2?teal:'#C9DBDA');
+        for(const t of r.runs){
+          if(t.badge)rect(48+t.x-12,y+t.y-18,t.badge,36,'#FFEF9E');
+          draw(t.text,48+t.x,y+t.y,t.size,t.bold,t.color,t.align,t.max);
+        }
+        y+=r.height;
+      }
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      if(!blob)throw Error('PNG');
+      files.push({blob,filename:'情報誌スケジュール_'+day+(pages.length>1?'_'+(i+1):'')+'.png'});
+    }
+    return files;
+  }
+  async function save(d,file){
+    let result;
+    try{result=await d?.save({filename:file.filename,data:file.blob})}catch(e){result=e}
+    if(result?.saved===true||result?.code==='saved'||result?.status==='saved'||result==='saved')return '保存しました';
+    if(result?.code==='declined')return '保存を取りやめました';
+    if(result?.code==='rate_limited')return '少し待ってからもう一度押してください';
+    return '';
+  }
+  return {lines,rowsFor,paginate,images,save};
+})();
+if(typeof module!=='undefined')module.exports=mediaExport;

@@ -1,0 +1,239 @@
+'use strict';
+function normalize(s) {
+  return s.normalize('NFKC').replace(/\s/g,'').replace(/^〒?\d{3}[-ー−]?\d{4}/,'')
+    .replaceAll('四條畷','四条畷').replaceAll('ヶ','ケ').replaceAll('龍','竜').toLowerCase();
+}
+function localDay(d=new Date()) {
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function expandMedia(m,data) {
+  const issues=(m.rows||[]).flatMap(id=>{
+    const row=data.rows[id];
+    return Object.entries(row.issues).filter(([month])=>month<=(m.until?.[id]||'9999-12'))
+      .map(([month,e])=>({month,label:row.label,status:'scheduled',flags:[],missing:{},
+        deadline:null,close:null,start:null,publish:null,...e}));
+  }).sort((a,b)=>a.month.localeCompare(b.month));
+  return {notes:[],...m,issues};
+}
+function seriesName(m) {
+  return m.name.match(/^(ちいき新聞|くれよん|ARIFT|ぱど|ふりっぱー|mydo|フリモＵＰ|びわこと)/)?.[1];
+}
+function groupEditions(results) {
+  const groups=new Map();
+  for(const m of results){
+    const series=seriesName(m);
+    const multiple=new Set(m.issues.map(e=>e.label)).size>1;
+    const dates=m.issues.map(({label,...e})=>multiple?{label,...e}:e);
+    const key=series&&dates.length?JSON.stringify([series,m.kind,dates]):m.name;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(m);
+  }
+  return [...groups.values()];
+}
+function priceOptions(m,p){
+  if(m.kind==='VC'||!m.rank)return [];
+  const prefix=Object.keys(p.editionRanks).find(k=>m.name.startsWith(k));
+  const options=prefix?p.editionRanks[prefix]:{[m.name]:m.rank};
+  return Object.entries(options).map(([label,rank])=>({
+    label,rank,values:p.ranks[rank].map(row=>row.map((n,i)=>
+      label.includes('表周りなし')&&p.columns[i].startsWith('表')?'設定なし':n))
+  }));
+}
+function schedule(m,today) {
+  const groups=new Map(), reviews=[];
+  for(const e of m.issues) {
+    if(e.status!=='scheduled') continue;
+    if((e.close||e.publish||'')<today) {
+      if(e.flags.length && e.publish>=today) reviews.push(e);
+      continue;
+    }
+    if(!groups.has(e.month)) groups.set(e.month,[]);
+    groups.get(e.month).push({...e,expired:!!e.deadline && e.deadline<today});
+  }
+  const months=Array.from(groups,([month,rows])=>({month,rows})).sort((a,b)=>a.month.localeCompare(b.month)).slice(0,3);
+  return {months,reviews,short:months.length<3};
+}
+function search(query,data,today=localDay()) {
+  if(today instanceof Date) today=localDay(today);
+  const input=normalize(query);
+  const all=data.media.flatMap(m=>m.areas.map(a=>({...a,m})));
+  const unique=items=>[...new Set(items)];
+  const pref=unique(all.map(a=>a.pref)).find(p=>input.startsWith(p)) ||
+    input.match(/^(?:北海道|東京都|大阪府|京都府|[一-龥]{2,3}県)/)?.[0] || '';
+  const pool=all.filter(a=>!pref||a.pref===pref);
+  const q=input.slice(pref.length);
+  const full=a=>a.pref+a.city+(a.ward||'');
+  const choose=(notice,choices)=>({notice,choices:unique(choices),results:[],title:pref});
+  const none=p=>choose('該当する情報誌はありません'+(p?'':'。例：愛知県一宮市'),p?all.filter(a=>a.pref===p).map(full):[]);
+  if(!q) return pref&&pool.length?choose('市区町村を選んでください',pool.map(full)):none(pref);
+  const longest=(list,key)=>{
+    const n=Math.max(0,...list.map(x=>normalize(key(x)).length));
+    return list.filter(x=>normalize(key(x)).length===n);
+  };
+  let hits=pool.filter(a=>q.startsWith(normalize(a.city)));
+  if(!hits.length && /^.+?郡/.test(q)) {
+    const town=q.replace(/^.+?郡/,'');
+    hits=pool.filter(a=>/[町村]$/.test(a.city)&&town.startsWith(normalize(a.city)));
+  }
+  hits=longest(hits,a=>a.city);
+  let title=query.trim(),notice='',media;
+  if(hits.length) {
+    const cities=unique(hits.map(a=>a.pref+a.city));
+    if(cities.length>1) return choose('都道府県を選んでください',cities);
+    title=cities[0];
+    const city=hits[0].city;
+    if(hits.some(a=>a.ward)) {
+      const ward=q.slice(normalize(city).length).match(/^[^区\d]+区/)?.[0];
+      if(ward) {
+        title+=ward;
+        hits=hits.filter(a=>!a.ward||normalize(a.ward)===ward);
+        if(!hits.length) return none(cities[0].slice(0,-city.length));
+      } else notice='区まで入れると絞り込めます';
+    }
+    media=unique(hits.map(a=>a.m));
+  } else {
+    const wards=pool.some(a=>normalize(a.m.name)===q)?[]:longest(pool.filter(a=>a.ward&&q.startsWith(normalize(a.ward))),a=>a.ward);
+    if(wards.length) return choose('市を選んでください',wards.map(full));
+    media=unique(pool.map(a=>a.m)).filter(m=>normalize(m.name).includes(q)||
+      (m.name==='北知多フリモ'&&'おおぶフリモ'.includes(q)));
+    if(!media.length) return none(pref);
+  }
+  const series=media.map(seriesName).filter(Boolean);
+  if(hits.length && unique(series).length<series.length)
+    notice+=(notice?'。':'')+'町名までは判別できないため、版は要確認';
+  const results=media.map(original=>expandMedia(original,data)).map(m=>({...m,...schedule(m,today),
+    partial:unique(hits.filter(a=>a.m.name===m.name&&a.partial).map(a=>a.note))}));
+  return {title,notice,results,groups:groupEditions(results),choices:[],address:!!hits.length};
+}
+function mediaKey(m){return m.pref+'|'+m.name}
+function headingFor(group){
+  return group.length===1?group[0].name:seriesName(group[0])+'（'+group.length+'版）';
+}
+function resolveMedia(keys,index,data,today){
+  return keys.filter(k=>index.has(k)).map(k=>{
+    const m=expandMedia(index.get(k),data);
+    return {...m,...schedule(m,today),partial:m.areas.filter(a=>a.partial).map(a=>a.note)};
+  });
+}
+function format(iso){
+  const d=new Date(iso+'T00:00:00Z');
+  return (d.getUTCMonth()+1)+'/'+d.getUTCDate()+'（'+'日月火水木金土'[d.getUTCDay()]+'）';
+}
+function compactDate(iso){
+  return format(iso).replace('（','(').replace('）',')');
+}
+function editionName(m){
+  return m.name.slice(seriesName(m)?.length||0).trim()||m.name;
+}
+function headingSize(available,measure){
+  let size=18;
+  while(size>13&&measure(size)>available)size--;
+  return size;
+}
+function rawDates(e){
+  return e.raw.filter(Boolean).map(v=>String(v).replace(/T00:00:00$/,'')).join(' / ');
+}
+function dateText(e,key){
+  if(e[key])return format(e[key]);
+  const v=e.missing[key];
+  return v==='未'?'未定':v||(key==='deadline'?(e.deadlineRule==='なし'?'なし':'※要確認'):'未記入');
+}
+function regionText(v){
+  return v.name.startsWith('Wao!Club')||v.region.includes('加茂郡')?v.areas.map(a=>a.city).join('・'):v.region;
+}
+function currentKind(m){
+  return m.name.startsWith('ゆいまる')&&m.months[0]?.month>='2027-02'?'VC':m.kind;
+}
+function reviewText(e,closed=false){
+  return closed?'要確認　'+e.month.replace(/-0?/,'/')+'月号（校了済み） '+e.flags.join('、')+'　原文 '+rawDates(e):
+    '要確認　'+e.flags.join('、')+'（原文 '+rawDates(e)+'）';
+}
+function rankCaption(rank,p){
+  return 'ランク'+rank+'：'+(rank==='F'?'25,000部未満':p.thresholds[rank].toLocaleString('ja-JP')+'部以上');
+}
+const tierLabels=['1回','3〜5回','6〜8回','9〜11回','12回以上'];
+const tierNote='※回数は掲載誌数にも換算できます。12回以上は年間契約';
+function priceTable(group,data,size){
+  if(!size)return null;
+  const options=group.flatMap(v=>currentKind(v)==='VC'?[]:priceOptions(v,data.prices));
+  if(!options.length)return {notice:'料金は担当者に確認'};
+  const {type,index}=size,job=type==='job',plan=job?data.machijob:data.prices;
+  const title=(job?'まちJOB ':'')+plan.columns[index]+'の料金（円・税別）';
+  const rows=[];
+  for(const {label,rank,values} of options){
+    if(options.length>1)rows.push({section:label+'（ランク'+rank+'）'});
+    const prices=job?plan.ranks['DEF'.includes(rank)?'DEF':rank]:values;
+    rows.push(prices[0][index]==='設定なし'?{section:'この版では設定なし'}:
+      {cells:prices.map(row=>row[index].toLocaleString('ja-JP'))});
+  }
+  return {title,headers:tierLabels,rows,notes:[tierNote]};
+}
+function scheduleTable(m){
+  const entries=m.months.flatMap(g=>g.rows);
+  const multi=m.months.some(g=>g.rows.length>1);
+  const start=entries.some(e=>e.start&&e.start!==e.publish);
+  const keys=['deadline','close',...(start?['start']:[]),'publish'];
+  const headers=[multi?'区分':'月号','申込締切','校了日',...(start?['配布開始']:[]),'発行日'];
+  const years=[...new Set(m.months.map(g=>g.month.slice(0,4)+'年'))];
+  const rows=[],expired=[],reviews=[],notes=new Set(),labels=new Map();
+  let next=0;
+  function short(name){
+    if(labels.has(name))return labels.get(name);
+    const week=name.match(/^ちいき新聞\s+(\d+w)$/);
+    let value;
+    if(week)value=week[1];
+    else if(/^まるごと生活情報[①②]$/.test(name))value=name.at(-1);
+    else if(name.normalize('NFKC').endsWith('第2または第3木曜'))value='木曜';
+    else if(name.endsWith('最終火曜'))value='火曜';
+    else if(name==='HANAMARUポスティング版')value='ポスト';
+    else if(name==='はなまる設置版')value='設置';
+    else value=Array.from(name).length<=6?name:String.fromCharCode(65+next++);
+    labels.set(name,value);
+    return value;
+  }
+  for(const {month,rows:issues} of m.months){
+    const title=(years.length>1?month.slice(2,4)+'/':'')+Number(month.slice(5))+'月号';
+    if(multi)rows.push({section:title,monthStart:true});
+    for(const e of issues){
+      const label=multi?short(e.label):title;
+      const dates=keys.map(k=>{
+        if(e[k])return compactDate(e[k]);
+        const text=dateText(e,k);
+        return ['※要確認','未定','なし','未記入'].includes(text)?text:'未記入';
+      });
+      rows.push({cells:[label,...dates],expired:e.expired,monthStart:!multi});
+      if(e.expired)expired.push(title+(multi?' '+label:''));
+      if(e.deadline&&e.deadlineRule)notes.add('※申込締切は'+e.deadlineRule+'で計算');
+      if(dates[0]==='※要確認')notes.add('※申込締切の「※要確認」は、カレンダーに記載がありません');
+      if(e.flags.length)reviews.push(reviewText(e));
+    }
+  }
+  if(labels.size){
+    const meanings=[...labels].filter(([,value])=>!/^\d+w$/.test(value)).map(([name,value])=>{
+      if(value==='木曜')return '木曜＝第2または第3木曜の発行（'+name+'）';
+      if(value==='火曜')return '火曜＝最終火曜の発行（'+name+'）';
+      return value+'＝'+name;
+    });
+    const legend=meanings.join('、').replace('ポスト＝HANAMARUポスティング版','ポスト＝ポスティング版');
+    if(legend)notes.add('※'+legend+(labels.has('HANAMARUポスティング版')?'（ポストの原表記はHANAMARUポスティング版）':''));
+
+  }
+  if(expired.length)notes.add('※'+expired.join('、')+'の申込締切は過ぎています');
+  if(currentKind(m)==='VC'||(m.name.startsWith('ゆいまる')&&entries.some(e=>e.month>='2027-02')))
+    notes.add('※校了日はデータ入稿の締切日です');
+  if(m.short)notes.add('※この先は未掲載');
+  return {title:years.join('〜'),headers,rows,notes:[...notes],
+    reviews:reviews.concat(m.reviews.map(e=>reviewText(e,true)))};
+}
+function summaryGroup(group,data,size){
+  const m=group[0],kind=currentKind(m);
+  const editions=group.map(v=>({
+    key:mediaKey(v),name:v.name,copies:v.copies.toLocaleString('ja-JP')+'部',
+    region:'配布地域　'+regionText(v),
+    notes:[...(v.name.startsWith('Wao!Club')?['ガイド原文　'+v.region]:[]),
+      ...(v.partial.length?['一部地域のみ　'+v.partial.join('、')]:[])]
+  }));
+  const notes=[...new Set(group.flatMap(v=>v.notes))];
+  return {heading:headingFor(group),kind,editions,notes,calendar:scheduleTable(m),rates:priceTable(group,data,size)};
+}
+if(typeof module!=='undefined')module.exports={search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};
