@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>情報誌スケジュール検索</title>
 <meta name="claude:search" content="住所や媒体名から、地域情報誌の配布エリアと直近3か月の日程を調べられます。広告の申込締切、校了日、発行日と料金の目安を確認できます。">
@@ -753,6 +754,8 @@ function showSummary(){
   scrollSource().reveal(title);
 }
 const downloads=(async()=>{
+  // GitHub Pagesでは通常のダウンロードで保存する（Claude上では使えない方法）。
+  if(!window.claude&&/(^localhost|\.github\.io)$/.test(location.hostname))return {save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return {status:'saved'}}};
   try{return await window.claude?.use?.('downloads')}catch{return null}
 })();
 const urls=[];

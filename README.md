@@ -15,4 +15,5 @@ python -I -B -X utf8 tests/run.py
 ```
 
 元のExcelとPDFはこのリポジトリに含めない。
-画像の保存ボタンは Claude のアーティファクト上で動く。ほかの場所では、表示された画像を長押しして保存する。
+
+公開先: https://kureyon-h.github.io/happymedia-search/ （main に push すると `site/` が自動で反映される）
