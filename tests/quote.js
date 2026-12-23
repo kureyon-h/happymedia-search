@@ -20,10 +20,10 @@ assert.deepEqual(sum(q),[6,2631000,2894100]);
 const t=s.quoteTable(q);
 assert.ok(t.notes[0].startsWith('※合計に含まない情報誌：')&&t.notes[0].includes('月刊マルータ'));
 assert.ok(t.notes.some(n=>n.includes('ふじえ～らは税込の資料')));
-assert.ok(!t.rows.some(r=>r.cells[0].startsWith('総額')));
-assert.equal(t.rows.length,eight.length+1);
+assert.deepEqual(t.rows.at(-1).cells,['回数合計（6誌×1回）','2,631,000','2,894,100']);
+assert.equal(t.rows.length,eight.length+2);
 assert.ok(t.rows.every(r=>r.cells.length===r.spans.length&&r.spans.reduce((a,b)=>a+b)===5));
-assert.deepEqual(s.quoteTable(s.quote(two,data,full,6)).rows.at(-1).cells,['総額（各誌6回掲載）','4,608,000','5,068,800']);
+assert.deepEqual(s.quoteTable(s.quote(two,data,full,6)).rows.at(-1).cells,['回数合計（2誌×6回）','4,608,000','5,068,800']);
 // 複数誌割引: 1誌×12回、12誌×1回、3誌×4回はどれも12回の単価になる
 const own=new Map(),deal=(m,n)=>s.quote(m,data,full,n,new Map(),own,true);
 const direct=live(data.media.filter(m=>m.kind==='直営'&&!s.quote(live([m]),data,full).items[0].reason)).slice(0,12);

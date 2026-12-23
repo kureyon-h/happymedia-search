@@ -151,15 +151,25 @@ async function main(){
   assert.equal(picker.value,'ad:本文1P');
   const quoteBox=child(ui.bundle,'quote');
   assert.match(quoteBox.innerText,/合計（2誌・1回あたり） 1,023,000 1,125,300/);
-  const counts=quoteBox.all('select')[0];
+  const named=t=>quoteBox.all('select').find(e=>e['aria-label']===t);
+  const counts=named('掲載回数');
   counts.value='6';counts.onchange();
-  assert.match(quoteBox.innerText,/ 768,000 844,800.*総額（各誌6回掲載） 4,608,000 5,068,800/);
+  assert.match(quoteBox.innerText,/ 768,000 844,800.*回数合計（2誌×6回） 4,608,000 5,068,800/);
   const combine=()=>quoteBox.all('input')[0];
   assert.ok(!combine().checked);
   combine().checked=true;combine().onchange();
   assert.match(quoteBox.innerText,/合計（2誌・1回あたり） 621,000 .*2誌×6回＝合計12回/);
   assert.equal(ui.snapshot().quoteCombined,true);
   combine().checked=false;combine().onchange();
+  assert.match(quoteBox.innerText,/ 768,000 844,800/);
+  // 枠内のサイズ切り替えは、上の選択欄と料金表にも反映する。
+  const inner=named('サイズの切り替え');
+  assert.equal(inner.value,'ad:本文1P');
+  inner.value='ad:表4';inner.onchange();
+  assert.equal(picker.value,'ad:表4');
+  assert.equal(named('サイズの切り替え').value,'ad:表4');
+  assert.match(quoteBox.innerText,/くれよん一宮・稲沢版 表4/);
+  named('サイズの切り替え').value='ad:本文1P';named('サイズの切り替え').onchange();
   assert.match(quoteBox.innerText,/ 768,000 844,800/);
   const own=quoteBox.all('select').find(e=>e['aria-label']==='ちいき新聞船橋東版のサイズ');
   own.value=own.children.find(o=>o.textContent==='全面').value;own.onchange();

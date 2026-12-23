@@ -399,8 +399,14 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 #bundle .quoteTable td.pick{position:relative;color:#1F5C63;background:#F0F7F6}
 #bundle .quoteTable td.pick:focus-within{outline:2px solid #1F5C63;outline-offset:-2px}
 #bundle .quoteTable .pick select{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;font-size:16px;cursor:pointer}
+#bundle .quote .line .wideText{display:none!important}
 @container(max-width:600px){
   .quote{padding:6px 3px;margin:10px 0}
+  .quote .line{flex-wrap:wrap}
+  #bundle .quote .line select{height:30px;min-height:30px}
+  .quote .line label:nth-of-type(1){flex:1 1 calc(100% - 130px);max-width:calc(100% - 120px)}
+  #bundle .quote .line label:nth-of-type(1) select{width:100%}
+  .quote .line label:nth-of-type(2){margin-right:auto}
   .quote .line{gap:4px 8px;margin:0 3px 4px}
   .quote h3{font-size:16px}
   .quote .line label{font-size:12px;gap:3px}
@@ -715,6 +721,7 @@ function scrollSource(){
       }
       return {offset};
     },
+    pin(node){return {node,delta:(node.getBoundingClientRect?.().top??0)-top(),offset:y()}},
     restore({node,delta,offset}){
       el.scrollTo(0,node?.isConnected?y()+node.getBoundingClientRect().top-top()-delta:offset);
     },
@@ -1395,12 +1402,7 @@ function showSummary(){
     preview.replaceChildren();
     body.replaceChildren();
     const local=sizes.get(priceSize);
-    if(local?.key&&!picker.querySelector?.('option[data-local]')){
-      const opt=add(picker,'option',local.label);
-      opt.value=priceSize;
-      opt.setAttribute('data-local','');
-    }
-    picker.value=local?.shared||priceSize;
+    showSize(picker,local);
     const media=resolveMedia(checked,index,data,localDay());
     groups=groupEditions(media).map(group=>summaryGroup(group,data,local,vcChoices));
     for(const g of groups){
@@ -1436,6 +1438,14 @@ function showSummary(){
     }
     renderQuote(media,local);
   }
+  function showSize(select,local){
+    if(local?.key&&!select.querySelector?.('option[data-local]')){
+      const opt=add(select,'option',local.label);
+      opt.value=priceSize;
+      opt.setAttribute('data-local','');
+    }
+    select.value=local?.shared||priceSize;
+  }
   function renderQuote(media,size){
     total.replaceChildren();
     if(!media.length){quoteModel=null;return}
@@ -1443,6 +1453,17 @@ function showSummary(){
     quoteModel=quoteTable(result);
     const head=add(total,'div',null,'line');
     add(head,'h3','料金のまとめ');
+    // 上のカードの高さが変わっても、見ている表の位置を動かさない。
+    let place;
+    const sizeSelect=sizePicker(head,()=>{
+      render();
+      scrollSource().restore(place);
+      focusOn('サイズの切り替え');
+    });
+    const change=sizeSelect.onchange;
+    sizeSelect.onchange=()=>{place=scrollSource().pin(total);change()};
+    sizeSelect.setAttribute('aria-label','サイズの切り替え');
+    showSize(sizeSelect,size);
     const label=add(head,'label');
     add(label,'span','掲載回数');
     const counts=add(label,'select');
@@ -1494,6 +1515,9 @@ function showSummary(){
       release();
       preview.replaceChildren();
       renderQuote(media,size);
+      focusOn(focus);
+    }
+    function focusOn(focus){
       [...(total.querySelectorAll?.('select,input')||[])].find(s=>s.getAttribute('aria-label')===focus)?.focus({preventScroll:true});
     }
   }

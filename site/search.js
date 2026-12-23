@@ -269,12 +269,12 @@ function quote(media,data,size,count=1,choices=new Map(),own=new Map(),combined=
 function quoteTable(q){
   const yen=n=>n.toLocaleString('ja-JP');
   const rows=q.items.map(i=>{
-    const name=[i.name,i.variant].filter(Boolean).join('　');
-    if(!i.reason)return {item:i,cells:[name,i.label,i.tier,yen(i.ex),yen(i.inc)],spans:[1,1,1,1,1]};
-    return {item:i,muted:true,...(i.label?{cells:[name,i.label,i.reason],spans:[1,1,3]}:{cells:[name,i.reason],spans:[1,4]})};
+    const name=[i.name,i.variant].filter(Boolean).join('　'),size=i.label?.replace('／対向裏','');
+    if(!i.reason)return {item:i,cells:[name,size,i.tier,yen(i.ex),yen(i.inc)],spans:[1,1,1,1,1]};
+    return {item:i,muted:true,...(i.label?{cells:[name,size,i.reason],spans:[1,1,3]}:{cells:[name,i.reason],spans:[1,4]})};
   });
   rows.push({cells:['合計（'+q.priced+'誌・1回あたり）',yen(q.ex),yen(q.inc)],spans:[3,1,1],total:true});
-  if(q.count>1)rows.push({cells:['総額（各誌'+q.count+'回掲載）',yen(q.ex*q.count),yen(q.inc*q.count)],spans:[3,1,1],total:true});
+  rows.push({cells:['回数合計（'+q.priced+'誌×'+q.count+'回）',yen(q.ex*q.count),yen(q.inc*q.count)],spans:[3,1,1],total:true});
   const names=list=>list.map(i=>i.name).join('、');
   const skipped=q.items.filter(i=>i.reason),serial=q.items.filter(i=>!i.reason&&i.serial),taxed=q.items.filter(i=>!i.reason&&i.tax==='税込'),single=q.items.filter(i=>!i.reason&&i.single);
   return {title:'料金のまとめ（円）',headers:['情報誌','サイズ','回数','税別','税込'],rows,notes:[
