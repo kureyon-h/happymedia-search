@@ -174,6 +174,13 @@ async function main(){
   const own=quoteBox.all('select').find(e=>e['aria-label']==='ちいき新聞船橋東版のサイズ');
   own.value=own.children.find(o=>o.textContent==='全面').value;own.onchange();
   assert.match(quoteBox.innerText,/合計（4誌/);
+  // スケジュールのまとめは月号を選べ、最後の1つは外せない。
+  const planBox=child(ui.bundle,'plan'),boxesOf=()=>planBox.all('input');
+  assert.deepEqual(boxesOf().map(b=>b.checked),[true,true,true]);
+  for(const i of [1,2]){boxesOf()[i].checked=false;boxesOf()[i].onchange()}
+  assert.deepEqual(boxesOf().map(b=>[b.checked,b.disabled]),[[true,true],[false,false],[false,false]]);
+  assert.doesNotMatch(planBox.all('table')[0].innerText,/3月号|4月号/);
+  assert.deepEqual([...ui.snapshot().planMonths],['2027-02']);
   // 1誌だけサイズを変えると、その行と上のカードだけが変わる。一括で変えると揃う。
   const one=()=>named('くれよん一宮・稲沢版のサイズ');
   assert.equal(one().value,'ad:本文1P');
@@ -237,7 +244,7 @@ async function main(){
   boxes[2].onchange();
   button(ui.bar,'まとめを見る').onclick();
   assert.equal(ui.bundle.all('article').length,7);
-  assert.equal(ui.bundle.all('table').length,8);
+  assert.equal(ui.bundle.all('table').length,9);
   assert.equal(ui.bundle.all('button').filter(b=>b.textContent==='外す').length,7);
   button(ui.bundle,'外す').onclick();
   assert.match(ui.bundle.innerText,/まとめ　6誌/);
@@ -346,6 +353,19 @@ async function main(){
     ui.search('一宮市');
     assert.deepEqual(ui.revoked,['blob:test']);
   }
+  // 料金とスケジュールは、それぞれ別の画像として保存する。
+  const saved2=[];
+  ui=await boot({checkedMedia:JSON.stringify(keys.slice(0,3))},{save:async args=>{saved2.push(args.filename);return {saved:true}}});
+  button(ui.bar,'まとめを見る').onclick();
+  for(const name of ['quote','plan']){
+    const box=child(ui.bundle,name),go=button(box,'画像保存');
+    await go.onclick();
+    assert.equal(box.all('img').length,1);
+    assert.equal(ui.bundle.all('img').length,1);
+    assert.equal(go.textContent,'画像保存');
+    assert.ok(!go.disabled);
+  }
+  assert.deepEqual(saved2,['料金のまとめ_2026-12-23.png','スケジュールのまとめ_2026-12-23.png']);
   let auto=0;
   ui=await boot({checkedMedia:JSON.stringify(keys.slice(0,50))},{save:async()=>{auto++}});
   button(ui.bar,'まとめを見る').onclick();

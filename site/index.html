@@ -424,7 +424,30 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   #bundle .quoteTable :is(td:nth-child(3),.total td){white-space:nowrap}
   .quote>.small{font-size:11px;line-height:1.35;margin:2px 3px}
 }
+@container(max-width:600px){
+  .quote .line button,.plan .line button{height:30px;padding:0 7px;font-size:12px}
+  .plan{padding:6px 3px;margin:0 0 10px}
+  .plan :is(.line,.months){margin-inline:3px}
+  .plan h3{font-size:16px}
+  .plan .months{gap:2px 12px}
+  .plan .months label{font-size:13px}
+  #bundle .planTable :is(th,td){padding:0 1px}
+  #bundle .planTable td:first-child{font-size:10.5px;letter-spacing:-.05em;padding-left:2px}
+  #bundle .planTable tr:first-child th:first-child{width:26%}
+  #bundle .months1.planTable td:first-child{font-size:11px;text-wrap:balance}
+  #bundle .planTable:not(.months1) th>span+span{display:none}
+  #bundle .months2 td.ask{font-size:9.5px!important;letter-spacing:-.08em!important;white-space:nowrap}
+  #bundle .months2.planTable tr:first-child th:first-child{width:32%}
+  #bundle .planTable tr:nth-child(2) th{font-size:10px;letter-spacing:-.05em}
+  #bundle .planTable:not(.months1) td:not(:first-child){font-size:10.5px;letter-spacing:-.06em}
+  #bundle .planTable:not(.months1) td.when>span{display:block}
+  #bundle .planTable:not(.months1) td.when>span+span{font-size:9.5px;font-weight:500;letter-spacing:0}
+  .plan>.small{font-size:11px;line-height:1.35;margin:2px 3px}
+}
 @container(max-width:355px){
+  #bundle .planTable:not(.months1):not(.months2) td:not(:first-child){font-size:9.5px}
+  #bundle .planTable:not(.months1) td:first-child{font-size:10px}
+  #bundle .planTable tr:nth-child(2) th{font-size:9px}
   .quote .line{gap:4px 5px}
   .quote h3{font-size:14px;letter-spacing:-.03em}
   .quote .line label{font-size:11px;letter-spacing:-.03em}
@@ -433,6 +456,24 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   #bundle .quoteTable tr:not(.total) td:nth-child(3){font-size:9.5px;letter-spacing:-.05em}
   #bundle .quoteTable .total td:not(:first-child){font-size:10.5px}
 }
+.quote .line button,.plan .line button{height:34px;min-height:0;padding:0 10px;font-size:13px;white-space:nowrap}
+.plan{grid-column:1/-1;margin:0 0 18px;padding:8px;border:2px solid #1F5C63;border-radius:8px;max-width:960px}
+.plan .line{display:flex;align-items:center;gap:8px;margin:0 0 4px}
+.plan h3{font-size:18px;margin:0 auto 0 0;white-space:nowrap}
+.plan .months{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px}
+.plan .months label{display:flex;align-items:center;gap:4px;min-height:28px;font-size:14px;white-space:nowrap}
+.plan .months input{width:22px;height:22px;margin:0;accent-color:#1F5C63}
+#bundle .planTable{width:100%;table-layout:fixed;font-family:inherit;font-size:13px;letter-spacing:normal}
+#bundle .planTable :is(th,td){height:28px;padding:0 2px;line-height:1.1;text-align:center;letter-spacing:normal;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#bundle .planTable td{font-size:13px;font-weight:700}
+#bundle .planTable tr:nth-child(-n+2) th{height:22px;font-size:12px}
+#bundle .planTable tr:first-child th:first-child{width:24%}
+#bundle .months1.planTable tr:first-child th:first-child{width:40%}
+#bundle .planTable td:first-child{text-align:left;padding-left:4px;line-break:strict;text-wrap:balance}
+#bundle .planTable td.when>span{white-space:nowrap}
+#bundle .planTable th[colspan]:only-child{text-align:left;font-weight:700;padding:3px 4px;line-height:1.3;word-break:keep-all}
+#bundle .planTable .alt{background:#F0F7F6}
+#bundle .planTable .expired{color:#7b8a8b;font-weight:500}
 .taxed td{font-weight:500}
 .price-size dd small{font-size:12px;font-weight:500;margin-left:6px}
 .vcTax{font-size:inherit;font-weight:900;color:#143f44}
@@ -774,7 +815,7 @@ function arrange(el){
 const layout=window.ResizeObserver&&new ResizeObserver(entries=>entries.forEach(e=>arrange(e.target)));
 document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('article h3,.stats').forEach(arrange));
 const sizes=new Map(),priceViews=[],vcChoices=new Map(),ownSizes=new Map();
-let quoteCount=1,quoteCombined=false;
+let quoteCount=1,quoteCombined=false,planMonths=null;
 function setPriceSize(value){
   priceSize=sizes.has(value)?value:'';
   try{localStorage.setItem('priceSize',priceSize)}catch{}
@@ -1393,8 +1434,8 @@ function showSummary(){
   const items=add(bundle,'div',null,'price-size');
   const picker=sizePicker(items,()=>{unifySizes();render()});
   const generate=add(items,'button','画像で保存','primary');
-  const preview=add(items,'div',null,'preview'),body=add(bundle,'div',null,'summaryCards'),total=add(bundle,'section',null,'quote');
-  let groups,quoteModel;
+  const preview=add(items,'div',null,'preview'),body=add(bundle,'div',null,'summaryCards'),total=add(bundle,'section',null,'quote'),planBox=add(bundle,'section',null,'plan');
+  let groups,quoteModel,planModel;
   refreshSummary=render;
   function render(){
     title.textContent="まとめ　"+checked.length+"誌";
@@ -1439,6 +1480,7 @@ function showSummary(){
       if(g.rates)renderTable(box,g.rates);
     }
     renderQuote(media,local);
+    renderPlan(media);
   }
   // 一括で変えた時は、そのサイズがある情報誌の個別指定を外す。ない情報誌の指定は残す。
   function unifySizes(){
@@ -1483,6 +1525,7 @@ function showSummary(){
     combine.setAttribute('aria-label','複数誌割引（誌数×掲載回数で計算）');
     combine.onchange=()=>{quoteCombined=combine.checked;redo('複数誌割引（誌数×掲載回数で計算）')};
     add(multi,'span','複数誌割引');
+    saveButton(head,total,'料金のまとめ',()=>({quote:quoteModel}));
     const table=add(total,'table',null,'quoteTable'),header=add(table,'tr');
     for(const title of quoteModel.headers)add(header,'th',title);
     for(const row of quoteModel.rows){
@@ -1526,8 +1569,63 @@ function showSummary(){
       [...(total.querySelectorAll?.('select,input')||[])].find(s=>s.getAttribute('aria-label')===focus)?.focus({preventScroll:true});
     }
   }
+  // 枠ごとの画像保存。できた画像は枠の中のいちばん下に出す。
+  function saveButton(head,box,name,extra){
+    const button=add(head,'button','画像保存','primary');
+    button.setAttribute('aria-label',name+'を画像で保存');
+    let area;
+    button.onclick=()=>makePreview(button,area??=add(box,'div',null,'preview'),[],[extra()],name);
+  }
+  function renderPlan(media){
+    planBox.replaceChildren();
+    planModel=null;
+    if(!media.some(m=>m.months.length))return;
+    planModel=planTable(media,planMonths);
+    const n=planModel.heads.length,head=add(planBox,'div',null,'line');
+    add(head,'h3','スケジュールのまとめ');
+    saveButton(head,planBox,'スケジュールのまとめ',()=>({plan:planModel}));
+    const pick=add(planBox,'div',null,'months');
+    pick.setAttribute('role','group');
+    pick.setAttribute('aria-label','表示する月号');
+    for(const month of planModel.months){
+      const label=add(pick,'label'),box=add(label,'input');
+      box.type='checkbox';
+      box.checked=month.on;
+      box.setAttribute('aria-label',month.label+'を表示');
+      // 最後の1つは外せない。表が空になるのを防ぐ。
+      box.disabled=month.on&&n===1;
+      add(label,'span',month.label);
+      box.onchange=()=>{
+        planMonths=planModel.months.filter(m=>m.key===month.key?box.checked:m.on).map(m=>m.key);
+        release();
+        renderPlan(media);
+        [...(planBox.querySelectorAll?.('input')||[])].find(b=>b.getAttribute('aria-label')===month.label+'を表示')?.focus({preventScroll:true});
+      };
+    }
+    const table=add(planBox,'table',null,'planTable months'+n),top=add(table,'tr'),sub=add(table,'tr');
+    add(top,'th','情報誌').setAttribute('rowspan','2');
+    planModel.heads.forEach((text,i)=>{
+      add(top,'th',text,i%2?'alt':'').setAttribute('colspan','3');
+      for(const [head,tail] of [['申込','締切'],['校了','日'],['発行','日']]){
+        const cell=add(sub,'th',null,i%2?'alt':'');
+        add(cell,'span',head);
+        add(cell,'span',tail);
+      }
+    });
+    for(const row of planModel.rows){
+      if(row.section){sectionRow(table,row.section,1+3*n);continue}
+      const tr=add(table,'tr');
+      add(tr,'td',row.name);
+      row.cells.forEach((c,i)=>{
+        const [,date,day]=c.text.match(/^(\d+\/\d+)(\(.\))$/)||[];
+        const cell=add(tr,'td',date?null:c.text,[date?'when':'ask',Math.floor(i/3)%2?'alt':'',c.expired?'expired':''].filter(Boolean).join(' '));
+        if(date){add(cell,'span',date);add(cell,'span',day)}
+      });
+    }
+    for(const note of planModel.notes)add(planBox,'p',note,'small');
+  }
   render();
-  generate.onclick=()=>makePreview(generate,preview,groups,quoteModel);
+  generate.onclick=()=>makePreview(generate,preview,groups,[...(quoteModel?[{quote:quoteModel}]:[]),...(planModel?[{plan:planModel}]:[])]);
   title.focus({preventScroll:true});
   scrollSource().reveal(title);
 }
@@ -1537,28 +1635,37 @@ const downloads=(async()=>{
   try{return await window.claude?.use?.('downloads')}catch{return null}
 })();
 const urls=[];
-let generation=0;
+let generation=0,making;
 function release(){
   generation++;
+  // 作りかけのボタンと、URLを破棄する画像を元に戻す。
+  if(making){
+    making.button.disabled=false;
+    making.button.textContent=making.label;
+    making.preview.replaceChildren();
+    making=null;
+  }
   for(const url of urls)URL.revokeObjectURL(url);
   urls.length=0;
 }
 window.addEventListener?.('pagehide',event=>{if(!event.persisted)release()});
-async function makePreview(button,preview,groups,model){
+async function makePreview(button,preview,groups,extras,name='情報誌スケジュール'){
   if(button.disabled)return;
   release();
+  const label=button.textContent;
+  making={button,preview,label};
   const id=generation;
   button.disabled=true;
   button.textContent='画像を作成中';
   preview.replaceChildren();
   const hint='画像を長押し（パソコンは右クリック）して保存してください';
   try{
-    const files=await mediaExport.images(groups,localDay(),data.asOf,model);
+    const files=await mediaExport.images(groups,localDay(),data.asOf,extras,name);
     if(id!==generation)return;
     const controls=[];
     for(const [i,file] of files.entries()){
       const img=add(preview,'img');
-      img.alt='情報誌スケジュール '+(i+1)+'/'+files.length+'　'+groups.map(g=>g.heading).join('、');
+      img.alt=name+' '+(i+1)+'/'+files.length+'　'+groups.map(g=>g.heading).join('、');
       img.src=URL.createObjectURL(file.blob);
       urls.push(img.src);
       const save=add(preview,'button','この画像を保存'),status=add(preview,'p');
@@ -1589,7 +1696,7 @@ async function makePreview(button,preview,groups,model){
   }catch{
     if(id===generation)add(preview,'p','画像を作成できませんでした。もう一度お試しください。');
   }finally{
-    if(id===generation){button.disabled=false;button.textContent='画像で保存'}
+    if(id===generation){button.disabled=false;button.textContent=label}
   }
 }
 function resetResults(){
@@ -1673,11 +1780,12 @@ function restorePage(){
     else openMap(restoreMap.keys,restoreMap);
   }
 }
-window.claude?.hot?.snapshot(()=>({quoteCount,quoteCombined,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
+window.claude?.hot?.snapshot(()=>({quoteCount,quoteCombined,planMonths,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
 window.claude?.hot?.ready(state=>{
   displayMode(state?.mobile===true);
   if(state?.quoteCount>=1&&state.quoteCount<=12)quoteCount=state.quoteCount;
   quoteCombined=state?.quoteCombined===true;
+  if(Array.isArray(state?.planMonths))planMonths=state.planMonths;
   if(typeof state?.priceSize==='string'){
     if(data)setPriceSize(state.priceSize);
     else priceSize=state.priceSize;

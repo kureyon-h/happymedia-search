@@ -397,4 +397,53 @@ function summaryGroup(group,data,size,choices){
   const notes=[...new Set(group.flatMap(v=>v.notes))];
   return {heading:headingFor(group),kind,editions,notes,calendar:scheduleTable(m),rates:priceTable(group,data,size,choices)};
 }
-if(typeof module!=='undefined')module.exports={quote,quoteTable,withTax,assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};
+// まとめた情報誌の日程を、1誌1行・月号を横並びの表にする。wantedは表示する月号(なければ直近3か月)。
+// 1つの月に何度も出る情報誌は、日程が同じものを1つの見出しに並べて週ごとの行にする。
+function planTable(media,wanted){
+  const all=[...new Set(media.flatMap(m=>m.months.map(g=>g.month)))].sort();
+  const kept=all.filter(k=>wanted?.includes(k)),shown=kept.length?kept:all.slice(0,3);
+  const label=(k,i,list)=>(i&&list[i-1].slice(0,4)===k.slice(0,4)?'':k.slice(0,4)+'年')+Number(k.slice(5))+'月号';
+  const blank={text:'―'},notes=[],single=[],grouped=new Map(),facts=new Map();
+  const fact=(text,name)=>facts.set(text,(facts.get(text)||new Set()).add(name));
+  let expired=false,missing=false,unknown=false,flagged=[],vc=false;
+  for(const m of media){
+    const table=scheduleTable(m),dated=table.rows.filter(r=>r.cells),byMonth=new Map();
+    let n=0;
+    for(const g of m.months)byMonth.set(g.month,g.rows.map(e=>({e,row:dated[n++]})));
+    const cells=({e,row})=>[row.cells[1],row.cells[2],row.cells.at(-1)].map((text,i)=>({text,expired:!i&&e.expired}));
+    const visible=shown.flatMap(k=>byMonth.get(k)||[]);
+    if(visible.some(v=>v.e.expired))expired=true;
+    if(visible.some(v=>v.row.cells[1]==='※要確認'))unknown=true;
+    if(visible.some(v=>v.e.flags.length))flagged.push(m.name);
+    if(visible.length&&currentKind(m)==='VC')vc=true;
+    for(const v of visible){
+      if(v.e.deadline&&v.e.deadlineRule)fact('申込締切は'+v.e.deadlineRule+'で計算',m.name);
+      if(v.e.start&&v.e.start!==v.e.publish)fact('発行日と別に配布開始日あり',m.name);
+    }
+    if(m.months.some(g=>g.rows.length>1)){
+      const labels=[...new Set(visible.map(v=>v.row.cells[0]))].sort();
+      const rows=labels.map(name=>({name,cells:shown.flatMap(k=>{
+        const hit=(byMonth.get(k)||[]).find(v=>v.row.cells[0]===name);
+        return hit?cells(hit):[blank,blank,blank];
+      })}));
+      for(const note of table.notes)if(note.includes('＝')&&!notes.includes(note))notes.push(note);
+      const key=JSON.stringify(rows),group=grouped.get(key)||{names:[],rows};
+      group.names.push(m.name);
+      grouped.set(key,group);
+    }else single.push({name:m.name,start:true,cells:shown.flatMap(k=>{
+      const hit=byMonth.get(k)?.[0];
+      if(!hit)missing=true;
+      return hit?cells(hit):[blank,blank,blank];
+    })});
+  }
+  const list=names=>names.length>3?names.slice(0,3).join('、')+'など'+names.length+'誌':names.join('、');
+  if(expired)notes.push('※灰色の申込締切は過ぎています');
+  if(unknown)notes.push('※「※要確認」は、カレンダーに申込締切の記載がありません');
+  for(const [text,names] of facts)notes.push('※'+list([...names])+'：'+text);
+  if(vc)notes.push('※VC誌の校了日はデータ入稿の締切日です');
+  if(flagged.length)notes.push('※日程に要確認の注記あり（各誌の表を参照）：'+flagged.join('、'));
+  if(missing)notes.push('※「―」は未掲載、または校了済みの月号');
+  return {months:all.map((key,i)=>({key,label:label(key,i,all),on:shown.includes(key)})),heads:shown.map(label),
+    rows:[...single,...[...grouped.values()].flatMap(g=>[{section:g.names.join('、'),start:true},...g.rows])],notes};
+}
+if(typeof module!=='undefined')module.exports={planTable,quote,quoteTable,withTax,assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};

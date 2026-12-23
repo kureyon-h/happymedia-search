@@ -19,7 +19,7 @@ const mediaExport=(()=>{
     return result;
   }
   function rowsFor(group,measure=estimate){
-    const rows=[],quote=group.quote;
+    const rows=[],{quote,plan}=group;
     const part=(text,size=24,bold=false)=>({text,size,bold});
     function grid(type,cells,height,bg='',expired=false){
       const w=width/cells.length;
@@ -66,6 +66,35 @@ const mediaExport=(()=>{
       line('tiers',quote.headers,[1,1,1,1,1],48,green);
       for(const row of quote.rows)line('amount',row.cells,row.spans,row.total?56:48,row.total?'#FFF6B8':'');
       quote.notes.forEach((note,i)=>paragraph(note,'info',24,false,i?0:8));
+      return rows;
+    }
+    if(plan){
+      rows.push({type:'heading',runs:[{...part('スケジュールのまとめ',38,true),x:0,y:52}],height:86,rule:2});
+      const n=plan.heads.length,first=[.4,.3,.22][n-1]||.2,small=n>2?18:24,name=n>2?20:24;
+      const line=(type,cells,spans,bg,start)=>{
+        const unit=(1-first)/(3*n),edges=[],runs=[];
+        let at=0,left=0,deep=1;
+        cells.forEach((cell,i)=>{
+          const w=width*(at?unit*spans[i]:first+unit*(spans[i]-1)),x=left,text=cell.text??cell,head=type==='schedule';
+          at+=spans[i];
+          edges.push(left/width);
+          left+=w;
+          if(i||head){runs.push({...part(text,head?Math.min(name,22):small,true),x:x+w/2,line:0,align:'center',max:w-6,color:cell.expired?'#627475':ink});return}
+          const parts=lines(text,w-18,name,true,measure);
+          deep=parts.length;
+          parts.forEach((t,k)=>runs.push({...part(t,name,true),x:x+10,line:k-(deep-1)/2,align:'left',max:w-16,color:ink}));
+        });
+        const height=Math.max(n>2?46:48,deep*(name+4)+8);
+        for(const run of runs)run.y=height/2+run.line*(name+4);
+        rows.push({type,height,runs,bg,columns:cells.length,edges,monthStart:start});
+      };
+      line('schedule',['情報誌',...plan.heads],[1,...plan.heads.map(()=>3)],green);
+      line('schedule',['',...plan.heads.flatMap(()=>['申込締切','校了日','発行日'])],Array(1+3*n).fill(1),green);
+      for(const row of plan.rows){
+        if(row.section)line('section',[row.section],[1+3*n],'#F0F7F6',true);
+        else line('plan',[row.name,...row.cells],Array(1+3*n).fill(1),'',row.start);
+      }
+      plan.notes.forEach((note,i)=>paragraph(note,'info',24,false,i?0:8));
       return rows;
     }
     const badge=measure(group.kind,24,true)+24;
@@ -124,8 +153,9 @@ const mediaExport=(()=>{
         })()]);
     }catch{return fallback}finally{clearTimeout(timer)}
   }
-  async function images(groups,day,asOf,quote){
-    if(quote)groups=[...groups,{quote}];
+  // extrasは{quote:料金のまとめ}・{plan:スケジュールのまとめ}。groupsを空にすれば、それだけの画像になる。
+  async function images(groups,day,asOf,extras=[],name='情報誌スケジュール'){
+    groups=[...groups,...extras];
     const family=await fonts(),canvas=document.createElement('canvas');
     canvas.width=1080;
     const c=canvas.getContext('2d');
@@ -141,7 +171,7 @@ const mediaExport=(()=>{
       }
       rect(0,0,1080,page.height,'white');
       rect(0,0,1080,88,'#FFF6B8');
-      draw('情報誌スケジュール',48,44,40);
+      draw(name,48,44,40);
       const created=day.replaceAll('-','/')+' 作成';
       draw(created,1032,44,26,true,ink,'right');
       if(pages.length>1)draw((i+1)+'/'+pages.length,1008-measure(created,26,true),44,26,true,ink,'right');
@@ -166,7 +196,7 @@ const mediaExport=(()=>{
       }
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob)throw Error('PNG');
-      files.push({blob,filename:'情報誌スケジュール_'+day+(pages.length>1?'_'+(i+1):'')+'.png'});
+      files.push({blob,filename:name+'_'+day+(pages.length>1?'_'+(i+1):'')+'.png'});
     }
     return files;
   }

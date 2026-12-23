@@ -10,6 +10,7 @@ commands=[[sys.executable,'-I','-B','-X','utf8','tests/test_build.py'],['node','
 commands.append(['node','tests/map.js'])
 commands.append(['node','tests/map_ui.js'])
 commands.append(['node','tests/quote.js'])
+commands.append(['node','tests/plan.js'])
 with ThreadPoolExecutor(max_workers=len(commands)) as pool:
     jobs=[pool.submit(run,cmd,cwd=root,check=True) for cmd in commands]
     for job in jobs:
