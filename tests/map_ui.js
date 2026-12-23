@@ -96,7 +96,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   assert.ok(nodes.mapContent.find('町名までは判別できないため、どの版が届くかは要確認'));
   const boxes=nodes.mapContent.all('input');
   assert.equal(boxes.length,8);
-  for(const box of boxes){box.checked=true;box.onchange()}
+  nodes.mapContent.find('全部追加').onclick();
+  assert.ok(boxes.every(b=>b.checked));
   assert.equal(nodes.colorList.all('button').length,8);
   assert.ok(nodes.colorList.find('ちいき新聞船橋東版'));
   draw(0);

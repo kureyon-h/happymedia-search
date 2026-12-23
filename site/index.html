@@ -380,17 +380,52 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 .scroll .vcTable{width:100%}
 .scroll .vcTable th:first-child:not([colspan]){width:200px;white-space:normal;overflow-wrap:anywhere}
 .vcNote{font-size:12px}
-.quote{grid-column:1/-1;margin:14px 0 18px;padding:10px;border:2px solid #1F5C63;border-radius:8px}
-.quote .line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
-.quote h3{font-size:18px;margin:0}
-.quote select,#bundle .quote select{display:inline-block;width:auto;max-width:100%;height:34px;min-height:34px;margin:0 0 0 6px;font-size:16px;border:1px solid #288080;border-radius:6px}
-.quoteTable th[colspan]{text-align:left;white-space:normal;height:auto;padding:5px 8px;font-weight:700}
-.quoteTable,#bundle .quoteTable{font-family:inherit;font-size:14px}
-.quoteTable th[colspan]{letter-spacing:normal}
-.quoteTable td{font-size:16px;height:34px;font-variant-numeric:tabular-nums}
-.quoteTable .muted th{font-weight:500}
-.quoteTable .total>*{background:#FFF6B8;color:#143f44}
-.quoteTable .total td{font-size:17px;font-weight:900;height:40px}
+.quote{grid-column:1/-1;margin:14px 0 18px;padding:8px;border:2px solid #1F5C63;border-radius:8px;max-width:960px}
+.quote .line{display:flex;align-items:center;gap:6px 14px;margin:0 0 6px;min-height:34px}
+.quote h3{font-size:18px;margin:0 auto 0 0;white-space:nowrap}
+.quote .line label{display:flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap}
+.quote .line input{width:22px;height:22px;margin:0;accent-color:#1F5C63}
+#bundle .quote .line select{width:auto;height:34px;min-height:34px;margin:0;padding:0 4px;font-size:16px;border:1px solid #288080;border-radius:6px}
+#bundle .quoteTable{width:100%;table-layout:fixed;font-family:inherit;font-size:14px;letter-spacing:normal}
+#bundle .quoteTable :is(th,td){height:28px;padding:0 4px;line-height:1.1;text-align:center;letter-spacing:normal;white-space:normal;overflow-wrap:anywhere}
+#bundle .quoteTable tr:first-child th{height:24px;font-size:12px}
+.quoteTable tr:first-child th:nth-child(1){width:36%}
+.quoteTable tr:first-child th:nth-child(2){width:18%}
+.quoteTable tr:first-child th:nth-child(3){width:14%}
+#bundle .quoteTable td{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+#bundle .quoteTable td:first-child{text-align:left;text-wrap:balance;word-break:keep-all}
+#bundle .quoteTable .muted td:last-child{font-weight:500;color:#4d6669}
+#bundle .quoteTable .total td{background:#FFF6B8;color:#143f44;font-weight:900;height:30px}
+#bundle .quoteTable td.pick{position:relative;color:#1F5C63;background:#F0F7F6}
+#bundle .quoteTable td.pick:focus-within{outline:2px solid #1F5C63;outline-offset:-2px}
+#bundle .quoteTable .pick select{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;font-size:16px;cursor:pointer}
+@container(max-width:600px){
+  .quote{padding:6px 3px;margin:10px 0}
+  .quote .line{gap:4px 8px;margin:0 3px 4px}
+  .quote h3{font-size:16px}
+  .quote .line label{font-size:12px;gap:3px}
+  #bundle .quoteTable{font-size:11px}
+  #bundle .quoteTable :is(th,td){padding:0 1px}
+  #bundle .quoteTable tr:first-child th{height:20px;font-size:11px}
+  .quoteTable tr:first-child th:nth-child(1){width:35%}
+  .quoteTable tr:first-child th:nth-child(2){width:15%}
+  .quoteTable tr:first-child th:nth-child(3){width:14%}
+  #bundle .quoteTable td{font-size:12px;letter-spacing:-.02em}
+  #bundle .quoteTable td:first-child{font-size:11px;padding-left:3px;letter-spacing:-.04em}
+  #bundle .quoteTable tr:not(.total) td:nth-child(2),#bundle .quoteTable tr:not(.total) td:nth-child(3){font-size:10.5px}
+  #bundle .quoteTable .total td:not(:first-child){font-size:11.5px;letter-spacing:-.04em}
+  #bundle .quoteTable :is(td:nth-child(3),.total td){white-space:nowrap}
+  .quote>.small{font-size:11px;line-height:1.35;margin:2px 3px}
+}
+@container(max-width:355px){
+  .quote .line{gap:4px 5px}
+  .quote h3{font-size:14px;letter-spacing:-.03em}
+  .quote .line label{font-size:11px;letter-spacing:-.03em}
+  .quote .line input{width:20px;height:20px}
+  .quoteTable tr:first-child th:nth-child(2){width:14%}
+  #bundle .quoteTable tr:not(.total) td:nth-child(3){font-size:9.5px;letter-spacing:-.05em}
+  #bundle .quoteTable .total td:not(:first-child){font-size:10.5px}
+}
 .taxed td{font-weight:500}
 .price-size dd small{font-size:12px;font-weight:500;margin-left:6px}
 .vcTax{font-size:inherit;font-weight:900;color:#143f44}
@@ -708,7 +743,7 @@ function arrange(el){
 const layout=window.ResizeObserver&&new ResizeObserver(entries=>entries.forEach(e=>arrange(e.target)));
 document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('article h3,.stats').forEach(arrange));
 const sizes=new Map(),priceViews=[],vcChoices=new Map(),ownSizes=new Map();
-let quoteCount=1;
+let quoteCount=1,quoteCombined=false;
 function setPriceSize(value){
   priceSize=sizes.has(value)?value:'';
   try{localStorage.setItem('priceSize',priceSize)}catch{}
@@ -1112,6 +1147,7 @@ function setResults(groups){
   resultKeys=groups.flat().map(mediaKey);
   dockState=null;
   restoreDock();
+  showBar();
 }
 $('enlarge').onclick=()=>{
   const state=mapUI.snapshot();
@@ -1190,23 +1226,38 @@ function changeChecked(next,allowUndo=false){
 function showBar(){
   const mapping=mapUI?.snapshot().open;
   mapUI?.sync(colors);
-  bar.hidden=!checked.length&&!undo;
+  const full=!!mapping&&!mapUI.snapshot().embedded;
+  // 検索結果がまだ全部は入っていない時に「全部追加」を出す(全画面の地図では地図の一覧に出す)。
+  const rest=!full&&(checked.length||resultKeys.length>1)&&resultKeys.some(k=>!checked.includes(k));
+  bar.hidden=!checked.length&&!undo&&!rest;
   document.body?.classList.toggle('selected',!bar.hidden);
   bar.replaceChildren();
   if(undo){
     add(bar,'span','全部外しました');
     add(bar,'button','元に戻す').onclick=()=>changeChecked(undo);
-  }else if(checked.length){
-    add(bar,'b',checked.length+'誌を選択中');
-    if(!summary)add(bar,'button',mapping?'まとめて見る':'まとめを見る').onclick=()=>{
+    if(rest)addAllButton(bar,resultKeys);
+  }else if(!bar.hidden){
+    variants(add(bar,'b'),checked.length+'誌を選択中',checked.length+'誌選択');
+    if(checked.length&&!summary)add(bar,'button',mapping?'まとめて見る':'まとめを見る').onclick=()=>{
       if(mapping){
         returnMap=mapUI.snapshot();
         mapUI.close(false);
       }
       showSummary();
     };
-    add(bar,'button','全部外す').onclick=()=>changeChecked([],true);
+    if(rest)addAllButton(bar,resultKeys);
+    if(checked.length)add(bar,'button','全部外す').onclick=()=>changeChecked([],true);
   }
+}
+function addAllButton(parent,keys){
+  const el=add(parent,'button','全部追加','addAll');
+  el.setAttribute('aria-label',keys.length+'誌を全部まとめに追加');
+  el.onclick=()=>{
+    const next=[...new Set([...checked,...keys])];
+    if(next.length>50)el.textContent='50誌までです';
+    else changeChecked(next);
+  };
+  return el;
 }
 function resumePage(){
   if(summary&&summaryDirty){
@@ -1354,47 +1405,62 @@ function showSummary(){
   function renderQuote(media,size){
     total.replaceChildren();
     if(!media.length){quoteModel=null;return}
-    const result=quote(media,data,size,quoteCount,vcChoices,ownSizes);
+    const result=quote(media,data,size,quoteCount,vcChoices,ownSizes,quoteCombined);
     quoteModel=quoteTable(result);
     const head=add(total,'div',null,'line');
     add(head,'h3','料金のまとめ');
     const label=add(head,'label');
-    add(label,'span','掲載回数　');
+    add(label,'span','掲載回数');
     const counts=add(label,'select');
-    for(const n of [1,3,6,9,12])add(counts,'option',n+'回').value=String(n);
+    for(let n=1;n<=12;n++)add(counts,'option',n+'回').value=String(n);
     counts.value=String(quoteCount);
     counts.onchange=()=>{quoteCount=Number(counts.value);redo('掲載回数')};
     counts.setAttribute('aria-label','掲載回数');
-    const table=add(total,'table',null,'compact quoteTable'),header=add(table,'tr');
+    const multi=add(head,'label'),combine=add(multi,'input');
+    combine.type='checkbox';
+    combine.checked=quoteCombined;
+    combine.setAttribute('aria-label','複数誌割引（誌数×掲載回数で計算）');
+    combine.onchange=()=>{quoteCombined=combine.checked;redo('複数誌割引（誌数×掲載回数で計算）')};
+    add(multi,'span','複数誌割引');
+    const table=add(total,'table',null,'quoteTable'),header=add(table,'tr');
     for(const title of quoteModel.headers)add(header,'th',title);
     for(const row of quoteModel.rows){
-      if(!row.section){
-        const tr=add(table,'tr',null,row.total?'total':'');
-        for(const text of row.cells)add(tr,'td',text);
-        continue;
-      }
-      const tr=sectionRow(table,row.item?.variants.length?[row.item.name,row.item.label].filter(Boolean).join('　'):row.section,3);
-      tr.className=row.total?'total':row.muted?'muted':'item';
-      const item=row.item;
+      const tr=add(table,'tr',null,row.total?'total':row.muted?'muted':''),item=row.item;
+      const cells=row.cells.map((text,i)=>{
+        const cell=add(tr,'td',text);
+        if(row.spans[i]>1)cell.setAttribute('colspan',String(row.spans[i]));
+        return cell;
+      });
       if(!item)continue;
-      const cell=tr.children[0];
-      const choose=(title,options,value,change)=>{
+      // 1行に収めるため、選択欄は透明にして文字のセル全体に重ねる。
+      const choose=(cell,title,options,value,change)=>{
+        cell.className='pick';
+        cell.textContent+=' ▾';
         const select=add(cell,'select');
         select.setAttribute('aria-label',item.name+'の'+title);
         for(const [v,text] of options)add(select,'option',text).value=v;
         select.value=value;
-        select.onchange=()=>{change(select.value);redo(select.getAttribute?.('aria-label'))};
+        select.onchange=()=>{change(select.value);redo(item.name+'の'+title)};
       };
-      if(item.variants.length)choose('版',item.variants.map(v=>[v,v]),item.variant,v=>vcChoices.set(item.name,v));
+      if(item.variants.length)choose(cells[0],'版',item.variants.map(v=>[v,v]),item.variant,v=>vcChoices.set(item.name,v));
       if(item.sizes.length&&(!item.size||ownSizes.has(item.name)))
-        choose('サイズ',[['','サイズを選択'],...item.sizes.map(s=>[s.value,s.label])],item.size,v=>v?ownSizes.set(item.name,v):ownSizes.delete(item.name));
+        choose(cells[1],'サイズ',[['','サイズを選択'],...item.sizes.map(s=>[s.value,s.label])],item.size,v=>{
+          if(!v){ownSizes.delete(item.name);return}
+          ownSizes.set(item.name,v);
+          // まだ選んでいない情報誌に同じ名前のサイズがあれば、一緒に選ぶ。
+          const label=item.sizes.find(s=>s.value===v).label;
+          for(const other of result.items){
+            const same=!other.size&&other.sizes.find(s=>s.label===label);
+            if(same)ownSizes.set(other.name,same.value);
+          }
+        });
     }
     for(const note of quoteModel.notes)add(total,'p',note,'small');
     function redo(focus){
       release();
       preview.replaceChildren();
       renderQuote(media,size);
-      [...(total.querySelectorAll?.('select')||[])].find(s=>s.getAttribute('aria-label')===focus)?.focus({preventScroll:true});
+      [...(total.querySelectorAll?.('select,input')||[])].find(s=>s.getAttribute('aria-label')===focus)?.focus({preventScroll:true});
     }
   }
   render();
@@ -1544,10 +1610,11 @@ function restorePage(){
     else openMap(restoreMap.keys,restoreMap);
   }
 }
-window.claude?.hot?.snapshot(()=>({quoteCount,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
+window.claude?.hot?.snapshot(()=>({quoteCount,quoteCombined,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
 window.claude?.hot?.ready(state=>{
   displayMode(state?.mobile===true);
-  if([1,3,6,9,12].includes(state?.quoteCount))quoteCount=state.quoteCount;
+  if(state?.quoteCount>=1&&state.quoteCount<=12)quoteCount=state.quoteCount;
+  quoteCombined=state?.quoteCombined===true;
   if(typeof state?.priceSize==='string'){
     if(data)setPriceSize(state.priceSize);
     else priceSize=state.priceSize;

@@ -218,9 +218,10 @@ function tierStart(tier){
   return /\d/.test(text)?Number(text.match(/\d+/)[0]):/年間/.test(text)?12:1;
 }
 // まとめた情報誌の料金を、選んだサイズと掲載回数で1誌1行にし、合計する。
-function quote(media,data,size,count=1,choices=new Map(),own=new Map()){
+// combinedなら「誌数×掲載回数」の合計回数で、各誌の料金表の回数区分を選ぶ。
+function quote(media,data,size,count=1,choices=new Map(),own=new Map(),combined=false){
   const shared=size&&(size.key??size.type+':'+(size.type==='job'?data.machijob:data.prices).columns[size.index]);
-  const items=media.map(m=>{
+  const found=media.map(m=>{
     const item={key:mediaKey(m),name:m.name,variants:[],variant:'',sizes:[],size:''};
     const vc=vcOptions(m.name,data);
     const variants=vc.length?vc:currentKind(m)==='VC'?[]:priceOptions(m,data.prices);
@@ -247,31 +248,41 @@ function quote(media,data,size,count=1,choices=new Map(),own=new Map()){
     }
     if(!values)return {...item,reason:'サイズを選んでください'};
     item.label=item.sizes.find(s=>s.value===item.size).label;
+    return {...item,rate:{values,tiers,tax,serial:!!chosen.source?.notes.some(n=>n.includes('12回は連載の回数'))}};
+  });
+  const units=found.filter(i=>i.rate).length,times=combined?units*count:count;
+  const items=found.map(({rate,...item})=>{
+    if(!rate)return item;
+    const {values,tiers,tax,serial}=rate;
     let index=0;
-    tiers.forEach((tier,i)=>{if(tierStart(tier)<=count)index=i});
+    tiers.forEach((tier,i)=>{if(tierStart(tier)<=times)index=i});
     item.tier=tiers[index];
-    item.single=tiers.length===1&&count>1;
+    item.single=tiers.length===1&&times>1;
+    item.serial=serial&&count<12&&tierStart(tiers[index])>=12;
     item.tax=tax;
     Object.assign(item,withTax(values[index],tax));
     return item.ex==null?{...item,reason:'この回数・版では設定なし'}:item;
   });
   const priced=items.filter(i=>!i.reason),sum=k=>priced.reduce((n,i)=>n+i[k],0);
-  return {items,count,priced:priced.length,ex:sum('ex'),inc:sum('inc')};
+  return {items,count,combined,units,times,priced:priced.length,ex:sum('ex'),inc:sum('inc')};
 }
 function quoteTable(q){
   const yen=n=>n.toLocaleString('ja-JP');
-  const rows=q.items.flatMap(i=>[
-    {section:[i.name,i.variant,i.label].filter(Boolean).join('　'),item:i,monthStart:true},
-    i.reason?{section:i.reason,muted:true}:{cells:[i.tier,yen(i.ex),yen(i.inc)]}
-  ]);
-  rows.push({section:'合計（'+q.priced+'誌・1回あたり）',total:true,monthStart:true},{cells:['合計',yen(q.ex),yen(q.inc)],total:true});
-  if(q.count>1)rows.push({section:'総額（各誌'+q.count+'回掲載した場合）',total:true},{cells:[q.count+'回分',yen(q.ex*q.count),yen(q.inc*q.count)],total:true});
+  const rows=q.items.map(i=>{
+    const name=[i.name,i.variant].filter(Boolean).join('　');
+    if(!i.reason)return {item:i,cells:[name,i.label,i.tier,yen(i.ex),yen(i.inc)],spans:[1,1,1,1,1]};
+    return {item:i,muted:true,...(i.label?{cells:[name,i.label,i.reason],spans:[1,1,3]}:{cells:[name,i.reason],spans:[1,4]})};
+  });
+  rows.push({cells:['合計（'+q.priced+'誌・1回あたり）',yen(q.ex),yen(q.inc)],spans:[3,1,1],total:true});
+  if(q.count>1)rows.push({cells:['総額（各誌'+q.count+'回掲載）',yen(q.ex*q.count),yen(q.inc*q.count)],spans:[3,1,1],total:true});
   const names=list=>list.map(i=>i.name).join('、');
-  const skipped=q.items.filter(i=>i.reason),taxed=q.items.filter(i=>!i.reason&&i.tax==='税込'),single=q.items.filter(i=>!i.reason&&i.single);
-  return {title:'料金のまとめ（円）',headers:['掲載回数','税別','税込'],rows,notes:[
+  const skipped=q.items.filter(i=>i.reason),serial=q.items.filter(i=>!i.reason&&i.serial),taxed=q.items.filter(i=>!i.reason&&i.tax==='税込'),single=q.items.filter(i=>!i.reason&&i.single);
+  return {title:'料金のまとめ（円）',headers:['情報誌','サイズ','回数','税別','税込'],rows,notes:[
+    ...(q.combined?['※複数誌割引：'+q.units+'誌×'+q.count+'回＝合計'+q.times+'回の区分で計算']:[]),
     ...(skipped.length?['※合計に含まない情報誌：'+names(skipped)]:[]),
     ...(taxed.length?['※'+names(taxed)+'は税込の資料のため、税別は税込から計算']:[]),
     ...(single.length?['※'+names(single)+'は回数別の料金表がないため、1回の料金で計算']:[]),
+    ...(serial.length?['※'+(serial.length>3?serial.length+'誌（'+serial[0].name+'など）':names(serial))+'の12回料金は、資料では同じ版の12回連載が条件。適用できるか要確認']:[]),
     '※税込は消費税10%で計算。制作費・取材費・撮影費などが別にかかる場合があります'
   ]};
 }

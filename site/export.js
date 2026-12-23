@@ -35,8 +35,8 @@ const mediaExport=(()=>{
       if(model.title){paragraph(model.title,isPrice?'price':'year',isPrice?26:24,true,isPrice?18:10);rows.at(-1).height+=6}
       grid(isPrice?'tiers':'schedule',model.headers,56,green);
       for(const row of model.rows){
-        if(row.section)grid('section',[row.section],52,row.total?'#FFF6B8':'#F0F7F6');
-        else grid(isPrice?'amount':'issue',row.cells,isPrice&&(quote||model.rows.some(r=>r.taxed))?60:76,row.total?'#FFF6B8':'',row.expired);
+        if(row.section)grid('section',[row.section],52,'#F0F7F6');
+        else grid(isPrice?'amount':'issue',row.cells,isPrice&&model.rows.some(r=>r.taxed)?60:76,'',row.expired);
         rows.at(-1).monthStart=row.monthStart;
       }
       model.notes.forEach((note,i)=>paragraph(note,'info',24,false,i?0:8));
@@ -51,7 +51,21 @@ const mediaExport=(()=>{
     }
     if(quote){
       rows.push({type:'heading',runs:[{...part('料金のまとめ（円）',38,true),x:0,y:52}],height:86,rule:2});
-      table({...quote,title:''},true);
+      const widths=[.36,.18,.14,.16,.16];
+      const line=(type,cells,spans,height,bg)=>{
+        let at=0,left=0;
+        const edges=[],runs=cells.map((text,i)=>{
+          const w=width*widths.slice(at,at+=spans[i]).reduce((a,b)=>a+b),x=left;
+          edges.push(left/width);
+          left+=w;
+          const start=type!=='tiers'&&!i;
+          return {...part(text,24,true),x:start?x+10:x+w/2,y:height/2,align:start?'left':'center',max:w-(start?16:8),color:ink};
+        });
+        rows.push({type,height,runs,bg,columns:cells.length,edges,monthStart:type!=='tiers'});
+      };
+      line('tiers',quote.headers,[1,1,1,1,1],48,green);
+      for(const row of quote.rows)line('amount',row.cells,row.spans,row.total?56:48,row.total?'#FFF6B8':'');
+      quote.notes.forEach((note,i)=>paragraph(note,'info',24,false,i?0:8));
       return rows;
     }
     const badge=measure(group.kind,24,true)+24;
@@ -140,7 +154,7 @@ const mediaExport=(()=>{
           const line='#C9DBDA';
           rect(48,y,width,1,line);
           rect(48,y+r.height-1,width,1,line);
-          for(let i=0;i<r.columns;i++)rect(48+Math.round(i*width/r.columns),y,1,r.height,line);
+          for(let i=0;i<r.columns;i++)rect(48+Math.round((r.edges?.[i]??i/r.columns)*width),y,1,r.height,line);
           rect(48+width-1,y,1,r.height,line);
         }
         if(r.rule)rect(48,y,width,r.rule,r.rule===2?teal:'#C9DBDA');
