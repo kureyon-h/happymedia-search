@@ -211,7 +211,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   assert.ok(ctx.selection.every(Boolean));
   evaluate('changeChecked(selection);showSummary()');
   assert.equal(nodes.dock.hidden,true);
-  nodes.bundle.find('地図で見る').onclick();
+  parent(nodes.bundle,nodes.bundle.find('地図で見る')).onclick();
   await tick();
   assert.equal(nodes.mapClose.textContent,'まとめに戻る');
   draw(0);

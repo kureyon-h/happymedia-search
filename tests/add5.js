@@ -201,6 +201,8 @@ async function main(){
   const boxes=ui.results.all('input');
   assert.equal(boxes.length,8);
   assert.ok(!ui.bar.hidden);
+  // ボタンは検索結果の見出しと同じ行に置く。
+  assert.ok(ui.results.all('div').find(d=>d.className==='headLine').children.includes(ui.bar));
   button(ui.bar,'全部追加').onclick();
   assert.ok(boxes.every(b=>b.checked));
   assert.equal(button(ui.bar,'全部追加'),undefined);

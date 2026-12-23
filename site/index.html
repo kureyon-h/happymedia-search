@@ -520,7 +520,7 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 #mapSurface #colorList button{display:flex;align-items:center;text-align:left;gap:5px;width:100%;white-space:normal;border:0;padding:3px}
 .mediaNumber{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;font:bold 13px sans-serif;border-radius:3px;vertical-align:middle}
 @container(width >= 1100px){
-  #bundle>.summaryMap{display:none}
+  #bundle .summaryMap{display:none}
 }
 @container(600px < width < 1100px){
   #workspace #bundle{grid-template-columns:auto auto auto minmax(0,1fr) auto}
@@ -540,7 +540,29 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 #mapContent .small{font-size:12px}
 #mapContent summary{min-height:32px;line-height:32px;height:auto}
 #mapContent details{margin-bottom:4px}
-#mapLayer #bar,body:has(#dock #mapLayer:not([hidden])) #bar{height:44px;padding:0 4px;font-size:13px;flex-wrap:nowrap}
+/* まとめのボタンは見出しの右端。全画面の地図だけは地図の下端に置く。 */
+.headLine{display:flex;align-items:center;gap:6px;min-height:40px;background:var(--paper)}
+.headLine h2{margin:0!important;flex:0 1 auto;min-width:0;line-height:1.2}
+#results>.headLine{position:sticky;top:0;z-index:3;margin-bottom:4px}
+#bundle>.headLine{grid-column:1/-1;flex-wrap:wrap}
+.headLine #bar{position:static;margin-left:auto;height:auto;padding:0;border:0;background:none;flex-wrap:nowrap;gap:6px;font-size:14px;white-space:nowrap}
+.headLine #bar button{height:34px;min-height:0;padding:0 10px;font-size:14px}
+.headLine>button{height:34px;min-height:0;padding:0 10px;font-size:14px;white-space:nowrap}
+@container(max-width:600px){
+  .headLine{gap:4px}
+  .headLine h2{font-size:15px}
+  .headLine #bar{gap:4px}
+  .headLine #bar button,.headLine>button{padding:0 6px;font-size:12px;letter-spacing:-.02em}
+}
+@container(max-width:355px){
+  .headLine h2{font-size:14px}
+  .headLine #bar button,.headLine>button{padding:0 4px}
+}
+@container(width > 600px){
+  .headLine .wideText{display:inline!important}
+  .headLine .phoneText{display:none!important}
+}
+#mapLayer #bar{height:44px;padding:0 4px;font-size:13px;flex-wrap:nowrap}
 #mapLayer #bar{position:static;flex:none}
 #mapLayer #bar button{height:32px;padding:0 6px}
 @container(width > 600px){
@@ -557,12 +579,13 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
   #workspace:has(#dock:not([hidden])){display:grid;margin:0 24px;gap:16px;grid-template-columns:minmax(0,min(clamp(700px,64%,1000px),100% - 376px)) minmax(360px,1fr);align-items:start}
   #workspace:has(#dock:not([hidden])) main{width:100%;margin:0;min-width:0}
   #workspace:has(#results:empty:not([hidden])){grid-template-columns:1fr;gap:0}
+  #workspace:has(#results:not([hidden])>.headLine:only-child){grid-template-columns:1fr;gap:0}
+  #results:has(>.headLine:only-child)~#dock{height:calc(100dvh - var(--head,104px) - 44px)}
   #workspace #results:empty{display:none}
   body:not(.phone) header{position:sticky;top:0;z-index:5}
   #bundle h2{scroll-margin-top:112px}
   #dock{position:sticky;top:var(--head,104px);height:calc(100dvh - var(--head,104px) - var(--foot,0px));min-width:0}
-  body.selected #dock{--foot:44px}
-  body:has(#dock #mapLayer:not([hidden])) #bar{justify-content:flex-end;padding-right:24px}
+  body:not(.phone) #results>.headLine{top:var(--head,104px)}
   #results:empty:not([hidden])~#dock{height:calc(100dvh - var(--head,104px) - var(--foot,0px))}
   #dock #mapLayer{position:relative;height:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;z-index:0}
   #dock #mapHead{height:36px}
@@ -1076,7 +1099,7 @@ function remember(group){
 function showMedia(keys){
   resetResults();
   const group=resolveMedia(keys,index,data,today);
-  add(out,'h2',headingFor(group));
+  headLine(out,headingFor(group));
   singleResult=true;
   resultKeys=group.map(mediaKey);
   card(group,()=>{});
@@ -1102,7 +1125,7 @@ function badge(parent,row){
 function onDesktop(){return $('page').clientWidth>=1100}
 function updateWidth(){
   const next=onDesktop();
-  if(next)$('dock').style?.setProperty('--head',document.querySelector('header').offsetHeight+'px');
+  if(next)for(const el of [$('dock'),out])el.style?.setProperty('--head',document.querySelector('header').offsetHeight+'px');
   if(next===desktopMap)return;
   desktopMap=next;
   for(const update of priceViews)update();
@@ -1223,6 +1246,15 @@ function changeChecked(next,allowUndo=false){
     else back();
   }
 }
+// 見出しと、その右端にまとめのボタンを置く行。
+let outHead,bundleHead;
+function headLine(parent,text,short){
+  const row=add(parent,'div',null,'headLine'),h=add(row,'h2',short?null:text);
+  if(short)variants(h,text,short);
+  if(parent===out)outHead=row;
+  else bundleHead=row;
+  return h;
+}
 function showBar(){
   const mapping=mapUI?.snapshot().open;
   mapUI?.sync(colors);
@@ -1230,15 +1262,17 @@ function showBar(){
   // 検索結果がまだ全部は入っていない時に「全部追加」を出す(全画面の地図では地図の一覧に出す)。
   const rest=!full&&(checked.length||resultKeys.length>1)&&resultKeys.some(k=>!checked.includes(k));
   bar.hidden=!checked.length&&!undo&&!rest;
-  document.body?.classList.toggle('selected',!bar.hidden);
+  if(!full&&!summary&&!outHead&&!bar.hidden)outHead=add(out,'div',null,'headLine');
+  const host=summary?bundleHead:outHead;
+  if(!full&&host)host.append(bar);
   bar.replaceChildren();
   if(undo){
-    add(bar,'span','全部外しました');
+    add(bar,'span','全部外しました','wideText');
     add(bar,'button','元に戻す').onclick=()=>changeChecked(undo);
     if(rest)addAllButton(bar,resultKeys);
   }else if(!bar.hidden){
-    variants(add(bar,'b'),checked.length+'誌を選択中',checked.length+'誌選択');
-    if(checked.length&&!summary)add(bar,'button',mapping?'まとめて見る':'まとめを見る').onclick=()=>{
+    if(!summary)add(bar,'b',checked.length+'誌を選択中',full?'':'wideText');
+    if(checked.length&&!summary)(mapping?add(bar,'button','まとめて見る'):variants(add(bar,'button'),'まとめを見る','まとめ'+checked.length+'誌')).onclick=()=>{
       if(mapping){
         returnMap=mapUI.snapshot();
         mapUI.close(false);
@@ -1336,16 +1370,16 @@ function showSummary(){
   summary=true;
   dockState=null;
   restoreDock();
-  showBar();
   out.hidden=true;
   bundle.hidden=false;
   release();
   bundle.replaceChildren();
-  const title=add(bundle,'h2','まとめ　'+checked.length+'誌');
+  const title=headLine(bundle,'まとめ　'+checked.length+'誌');
   title.tabIndex=-1;
-  if(returnMap)add(bundle,'button','地図に戻る').onclick=back;
-  else variants(add(bundle,'button'),'検索結果に戻る','戻る').onclick=back;
-  add(bundle,'button','地図で見る','summaryMap').onclick=()=>openMap(checked,{overview:true});
+  if(returnMap)add(bundleHead,'button','地図に戻る').onclick=back;
+  else variants(add(bundleHead,'button'),'検索結果に戻る','戻る').onclick=back;
+  variants(add(bundleHead,'button',null,'summaryMap'),'地図で見る','地図').onclick=()=>openMap(checked,{overview:true});
+  showBar();
   if(!priceSize)setPriceSize('ad:本文1P');
   const items=add(bundle,'div',null,'price-size');
   const picker=sizePicker(items,render);
@@ -1534,7 +1568,6 @@ function resetResults(){
   regularLists.length=0;
   if(mapUI?.snapshot().open)mapUI.close(false);
   summary=false;
-  showBar();
   release();
   refreshSummary=null;
   bundle.hidden=true;
@@ -1542,6 +1575,7 @@ function resetResults(){
   out.hidden=false;
   checks.length=priceViews.length=0;
   out.replaceChildren();
+  outHead=null;
   today=localDay();
 }
 function run(restoring=false){
@@ -1551,7 +1585,7 @@ function run(restoring=false){
   resetResults();
   if(!q){chips();setResults([]);return}
   const r=search(q,data,today);
-  if(r.results.length)add(out,'h2',r.title+(r.address?'に届く情報誌 ':' の検索結果 ')+r.results.length+'誌');
+  if(r.results.length)headLine(out,r.title+(r.address?'に届く情報誌 ':' の検索結果 ')+r.results.length+'誌',r.title.replace(/^(?:北海道|東京都|京都府|大阪府|.{2,3}県)(?=.)/,'')+' '+r.results.length+'\u2060誌');
   if(r.notice)add(out,'p',r.notice);
   if(r.choices.length)choices(add(out,'div',null,'choices'),r.choices);
   const groups=r.groups||[];
