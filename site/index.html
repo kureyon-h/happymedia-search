@@ -1289,7 +1289,6 @@ function changeChecked(next,allowUndo=false){
   checked=next;
   updateColors(previous);
   if(undo)undoTimer=setTimeout(()=>{undo=null;showBar()},6000);
-  persist('checkedMedia',checked);
   [...checks,...panelChecks].forEach(sync=>sync());
   showBar();
   const map=mapUI?.snapshot();
@@ -1729,7 +1728,6 @@ function resetResults(){
 }
 function run(restoring=false){
   q=input.value.trim();
-  try{localStorage.setItem('lastQuery',q)}catch{}
   if(!data)return;
   resetResults();
   if(!q){chips();setResults([]);return}
@@ -1747,7 +1745,8 @@ function run(restoring=false){
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();run()};
 choices($('examples'),['愛知県一宮市','岐阜県大垣市','千葉県船橋市']);
-try{q=localStorage.getItem('lastQuery')||''}catch{}
+// 開いた時は検索もまとめの選択も空から始める。以前の版が残した記録は消す。
+try{for(const name of ['lastQuery','checkedMedia'])localStorage.removeItem(name)}catch{}
 try{priceSize=localStorage.getItem('priceSize')||''}catch{}
 input.value=q;
 fetch('data.json').then(r=>r.json()).then(d=>{
@@ -1769,7 +1768,6 @@ fetch('data.json').then(r=>r.json()).then(d=>{
   variants($('version'),'カレンダー：'+d.asOf.replaceAll('-','/')+'版　エリアガイド：2026年11月末現在',
     'カレンダー '+d.asOf.split('-').slice(1).map(Number).join('/')+'版 ・ エリアガイド 2026年11月末');
   for(const m of d.media)index.set(mediaKey(m),m);
-  checked=valid(readKeys('checkedMedia')).slice(0,50);
   // 以前の「（3版）」の履歴も1誌ずつに分けて読む。
   for(const item of readKeys('recentMedia').flatMap(x=>Array.isArray(x)?x.map(key=>[key]):[])){
     const keys=valid(item);
@@ -1782,6 +1780,7 @@ fetch('data.json').then(r=>r.json()).then(d=>{
 let pending;
 function restorePage(){
   const state=pending;
+  if(Array.isArray(state?.checked))checked=valid(state.checked).slice(0,50);
   updateColors(new Map(state?.colorSlots||[]));
   if(valid(state?.directKeys).length){showMedia(valid(state.directKeys));chips()}
   else run(true);
@@ -1793,7 +1792,7 @@ function restorePage(){
     else openMap(restoreMap.keys,restoreMap);
   }
 }
-window.claude?.hot?.snapshot(()=>({quoteCount,quoteCombined,planMonths,planStart,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
+window.claude?.hot?.snapshot(()=>({checked,quoteCount,quoteCombined,planMonths,planStart,colorSlots:colors.flatMap(c=>c.keys.map(k=>[k,c.number])),q,priceSize,summary,mobile,directKeys,listsClosed,dockState,returnMap,map:mapUI?.snapshot()??restoreMap??{open:false}}));
 window.claude?.hot?.ready(state=>{
   displayMode(state?.mobile===true);
   if(state?.quoteCount>=1&&state.quoteCount<=12)quoteCount=state.quoteCount;

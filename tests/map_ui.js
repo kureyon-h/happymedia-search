@@ -243,7 +243,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   ready(saved);
   await tick();
   assert.deepEqual(badges(nodes.bundle),after);
-  assert.deepEqual(JSON.parse(store.checkedMedia),ctx.selection.slice(1));
+  assert.deepEqual([...evaluate('checked')],ctx.selection.slice(1));
   nodes.page.clientWidth=1100;
   evaluate('updateWidth()');
   await tick();

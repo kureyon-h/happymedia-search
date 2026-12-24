@@ -36,7 +36,7 @@ setImmediate(async()=>{
   assert.match(run('宗像市'),/校了日の5日前で計算/);
   assert.match(run('宮古島市'),/要確認.*11\/31/);
   assert.match(run('古河市'),/校了日（データ入稿締切）/);
-  assert.equal(saved.lastQuery,'古河市');
+  assert.equal(saved.lastQuery,undefined);
   assert.match(run('千葉県船橋市'),/千葉県船橋市に届く情報誌 8誌/);
   assert.doesNotMatch(out.innerText,/（\d+版）/);
   assert.match(out.innerText,/ちいき新聞船橋東版/);

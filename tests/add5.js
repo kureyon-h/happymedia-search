@@ -20,6 +20,8 @@ class Element{
   toBlob(fn,type){assert.equal(type,'image/png');assert.equal(this.width,1080);assert.ok(this.height<=4000);fn(new Blob(['mock']))}
 }
 async function boot(saved={},download=null){
+  // checkedMediaは試験用に、開いた後で選んだことにする情報誌。
+  const picked=saved.checkedMedia;
   const nodes={},form=new Element('form'),revoked=[];
   const classes=new Set();
   const document={body:{classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name)}}},getElementById:id=>nodes[id]??=new Element(id),createElement:t=>new Element(t),querySelector:()=>form};
@@ -28,13 +30,17 @@ async function boot(saved={},download=null){
   const window={matchMedia:()=>wide,scrollY:123,scrollTo(x,y){this.scrollY=y},claude:{hot:{snapshot:f=>snapshot=f,ready:f=>ready=f},
     use(name){assert.equal(name,'downloads');calls++;return download}}};
   const ctx=vm.createContext({document,window,fetch:async()=>({json:async()=>data}),navigator:{},
-    localStorage:{getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v},clearTimeout,setTimeout,
+    localStorage:{getItem:k=>saved[k],removeItem:k=>{delete saved[k]},setItem:(k,v)=>saved[k]=v},clearTimeout,setTimeout,
     URL:{createObjectURL:()=> 'blob:test',revokeObjectURL:u=>revoked.push(u)}});
   const run=code=>vm.runInContext(code,ctx);
   run(read('search.js'));run(read('export.js'));run("localDay=()=> '2026-12-23'");
   run(read('index.html').split('<script>')[1].split('</script>')[0]);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls,1);
+  // 開いた直後は、前回の検索語も選択も残っていない。
+  assert.ok(!nodes.q.value&&run('checked.length')===0&&!nodes.results.all('article').length);
+  assert.ok(!('lastQuery' in saved)&&!('checkedMedia' in saved));
+  if(picked?.startsWith('['))run('changeChecked(valid('+picked+').slice(0,50))');
   return {...nodes,classes,wide,window,snapshot,ready,run,revoked,search(q){nodes.q.value=q;form.onsubmit({preventDefault(){}})}};
 }
 const button=(el,t)=>el.all('button').find(b=>b.textContent===t||b.children.some(c=>c.className==='wideText'&&c.textContent===t));
@@ -137,9 +143,13 @@ async function main(){
   for(const q of ['一宮市','むなふ','ちいき新聞船橋東版','ちいき新聞船橋北版']){
     ui.search(q);check(ui.results.all('input')[0]);
   }
-  assert.equal(JSON.parse(saved.checkedMedia).length,4);
+  assert.equal(ui.run('checked.length'),4);
   const before=saved.recentMedia;
+  // 開き直すと空、画面更新(hot)では選択を引き継ぐ。
+  const kept=ui.snapshot();
   ui=await boot(saved);
+  assert.ok(ui.bar.hidden);
+  ui.ready({checked:kept.checked});
   assert.equal(saved.recentMedia,before);
   button(ui.bar,'まとめを見る').onclick();
   assert.equal(ui.bundle.all('article').length,4);
@@ -230,7 +240,7 @@ async function main(){
   assert.equal(ui.window.scrollY,123);
   button(ui.bar,'全部外す').onclick();
   button(ui.bar,'元に戻す').onclick();
-  assert.equal(JSON.parse(saved.checkedMedia).length,4);
+  assert.equal(ui.run('checked.length'),4);
   ui=await boot();
   ui.search('千葉県船橋市');
   const boxes=ui.results.all('input');
