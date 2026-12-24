@@ -466,4 +466,4 @@ function planTable(media,wanted,start){
     months:range.map((key,i)=>({key,label:label(key,i,range),on:shown.includes(key)})),heads:shown.map(label),
     rows:[...single,...[...grouped.values()].flatMap(g=>[{section:g.names.join('、'),start:true},...g.rows])],notes};
 }
-if(typeof module!=='undefined')module.exports={planTable,quote,quoteTable,withTax,assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};
+if(typeof module!=='undefined')module.exports={vcOptions,tierStart,planTable,quote,quoteTable,withTax,assignColors,labelInk,search,normalize,schedule,localDay,groupEditions,priceOptions,expandMedia,mediaKey,resolveMedia,summaryGroup};
