@@ -290,7 +290,7 @@ async function main(){
   assert.match(ui.bundle.innerText,/639,000.*388,000/);
   button(ui.bundle,'検索結果に戻る').onclick();
   assert.ok(button(ui.bar,'まとめを見る'));
-  assert.equal(media.length,171);
+  assert.equal(media.length,170);
   checkModels(ui);
   const blocks=[];
   const warnings=el=>['div','p','small'].flatMap(tag=>el.all(tag).filter(n=>n.textContent.startsWith('要確認　')).map(n=>n.textContent)).sort();
@@ -420,7 +420,7 @@ async function main(){
   const split=x.paginate([large]);
   assert.equal(split.length,2);
   assert.deepEqual(split.flatMap(p=>p.rows.filter(r=>r.monthStart)),large.slice(1));
-  console.log('Node OK: スマホ171誌の日付・行数・直近日・注記、見出しの段階・版名と読み上げ');
+  console.log('Node OK: スマホ170誌の日付・行数・直近日・注記、見出しの段階・版名と読み上げ');
   console.log('Node OK: 版の一括追加・個別解除・複数枚の手動保存と連番・月号分割');
   console.log('Node OK: downloads 5通り・二重押し防止・URL解放（模擬canvas）');
 }
@@ -494,6 +494,6 @@ function checkModels(ui){
       assert.ok(image.includes(note)&&screen.innerText.includes(note));
     }
   }
-  console.log('Node OK: スマホ切替・171誌×17通りの画面と画像の表・等分・文字幅・区分注記');
+  console.log('Node OK: スマホ切替・170誌×17通りの画面と画像の表・等分・文字幅・区分注記');
 }
 main();

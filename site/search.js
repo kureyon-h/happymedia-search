@@ -115,7 +115,10 @@ function search(query,data,today=localDay()) {
     if(wards.length) return choose('市を選んでください',wards.map(full));
     media=unique(pool.map(a=>a.m)).filter(m=>normalize(m.name).includes(q)||
       (m.name==='北知多フリモ'&&'おおぶフリモ'.includes(q)));
-    if(!media.length) return none(pref);
+    if(!media.length){
+      const gone=(data.closed||[]).find(c=>q.length>1&&normalize(c.name).includes(q));
+      return gone?choose(gone.text,[]):none(pref);
+    }
   }
   const series=media.map(seriesName).filter(Boolean);
   if(hits.length && unique(series).length<series.length)
@@ -176,7 +179,6 @@ function vcOptions(name,data){
     source.tables.forEach((table,i)=>{
       let label=name;
       if(name.startsWith('ふりっぱー'))label=table.group;
-      else if(name==='月刊セトナミ')label=['デザイン有','デザイン無'][i];
       else if(source.media.length===1&&table.editions.length)label=table.editions[0];
       else if(table.editions.length&&!table.editions.some(e=>name.includes(e)))return;
       if(!variants.has(label))variants.set(label,{name,label,source,tables:[]});
@@ -416,7 +418,7 @@ function planTable(media,wanted,start){
   const label=(k,i,list)=>(i&&list[i-1].slice(0,4)===k.slice(0,4)?'':k.slice(0,4)+'年')+Number(k.slice(5))+'月号';
   const blank={text:'―'},notes=[],single=[],grouped=new Map(),facts=new Map();
   const fact=(text,name)=>facts.set(text,(facts.get(text)||new Set()).add(name));
-  let expired=false,missing=false,unknown=false,flagged=[],vc=false;
+  let expired=false,missing=false,suspended=false,unknown=false,flagged=[],vc=false;
   for(const m of media){
     const table=scheduleTable(m),dated=table.rows.filter(r=>r.cells),byMonth=new Map();
     let n=0;
@@ -443,8 +445,13 @@ function planTable(media,wanted,start){
       grouped.set(key,group);
     }else single.push({name:m.name,start:true,cells:shown.flatMap(k=>{
       const hit=byMonth.get(k)?.[0];
-      if(!hit)missing=true;
-      return hit?cells(hit):[blank,blank,blank];
+      if(hit)return cells(hit);
+      if(m.issues.some(e=>e.month===k&&e.status==='suspended')){
+        suspended=true;
+        return Array(3).fill({text:'休刊'});
+      }
+      missing=true;
+      return [blank,blank,blank];
     })});
   }
   const list=names=>names.length>3?names.slice(0,3).join('、')+'など'+names.length+'誌':names.join('、');
@@ -453,6 +460,7 @@ function planTable(media,wanted,start){
   for(const [text,names] of facts)notes.push('※'+list([...names])+'：'+text);
   if(vc)notes.push('※VC誌の校了日はデータ入稿の締切日です');
   if(flagged.length)notes.push('※日程に要確認の注記あり（各誌の表を参照）：'+flagged.join('、'));
+  if(suspended)notes.push('※「休刊」の月号は発行されません');
   if(missing)notes.push('※「―」は未掲載、または校了済みの月号');
   return {start:all[first],starts:all.map((key,i)=>({key,label:all[0].slice(0,4)===all.at(-1).slice(0,4)?Number(key.slice(5))+'月号':label(key,i,all)})),
     months:range.map((key,i)=>({key,label:label(key,i,range),on:shown.includes(key)})),heads:shown.map(label),

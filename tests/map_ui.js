@@ -185,7 +185,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   assert.ok(!observing&&!draw);
   assert.equal(paths,count);
   const keys=vm.runInContext('[...index.keys()]',ctx);
-  assert.equal(keys.length,171);
+  assert.equal(keys.length,170);
   for(const key of keys){
     ctx.key=key;
     vm.runInContext('showMedia([key]);openMap([key])',ctx);
@@ -286,6 +286,6 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   evaluate('clearTimeout(undoTimer)');
   console.log('Node OK: 全部外す→150ms後に船橋市を検索・旧フレームと移動中の復元');
   console.log('Node OK: まとめの枠・全画面・全域収容・凡例移動・8版1色・泉区と大口町の縦縞と番号・一部地域・一覧と板・hot');
-  console.log('Node OK: 検索前の全国地図・料金一覧の開閉記憶・枠と全画面の監視解除・チェック同期・まとめとhotから地図復帰・171誌の日程一致');
+  console.log('Node OK: 検索前の全国地図・料金一覧の開閉記憶・枠と全画面の監視解除・チェック同期・まとめとhotから地図復帰・170誌の日程一致');
   console.log('Node OK: 地図の遅延読込・再試行・描画停止・復帰・8版の切替・日程と履歴（模擬DOM）');
 })();

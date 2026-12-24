@@ -206,7 +206,7 @@ def calendar(path, media, warnings):
                     previous[key]=entry['publish']
                     if limit and month>limit:
                         entry['status']='inactive'
-                    if (title.startswith('HANAMARU') and month>'2027-04') or (title.startswith(('Step','月刊こみっと')) and month>='2026-12'):
+                    if title.startswith(('Step','月刊こみっと')) and month>='2026-12':
                         entry['status']='suspended'
                     if entry['flags']:
                         warnings.append(f"{title} {label} {month} {'、'.join(entry['flags'])} {entry['raw']}")
@@ -222,9 +222,45 @@ def calendar(path, media, warnings):
             m['notes'].append('2027/2月号より「おおぶフリモ」')
         if title.startswith('ゆいまる'):
             m['notes'].append('2027/2月号よりVC誌')
-        if title.startswith('HANAMARU'):
-            m['notes'].append('2027/4月号で休刊')
     return unmatched
+
+
+def apply_notices(media,checks,notices,warnings):
+    """休刊・リニューアルなどのお知らせを、検算済みのガイドとカレンダーに重ねる。"""
+    def find(name):
+        m=next((m for m in media if m['name']==name),None)
+        if not m:
+            raise ValueError('お知らせの媒体名が未対応 '+name)
+        return m
+    for n in notices['media']:
+        m=find(n['name'])
+        checks[m['pref']][1]+=n.get('copies',m['copies'])-m['copies']
+        for k in ('copies','region','areas','notes'):
+            if k in n:
+                m[k]=n[k]
+        have={(a['city'],a.get('ward')) for a in m['areas']}
+        m['areas'].extend(a for a in n.get('addAreas',[]) if (a['city'],a.get('ward')) not in have)
+        for rule in n.get('suspend',[]):
+            for e in m['issues']:
+                if rule.get('label',e['label'])==e['label'] and (e['month'] in rule.get('months',[]) or e['month']>rule.get('after','9999')):
+                    e['status']='suspended'
+        for month,dates in n.get('issues',{}).items():
+            entry=next((e for e in m['issues'] if e['month']==month),None)
+            if not entry:
+                entry=dict(m['issues'][0],month=month,flags=[],missing={},deadlineRule=None,**dict.fromkeys(dates))
+                m['issues'].append(entry)
+            for k,v in dates.items():
+                if entry[k] and entry[k]!=v:
+                    warnings.append(f"お知らせと相違 {m['name']} {month} {k} カレンダー {entry[k]} お知らせ {v}")
+                entry[k]=entry[k] or v
+            entry['status']='scheduled'
+            entry['raw']=entry['raw'] if any(entry['raw']) else list(dates.values())
+        m['issues'].sort(key=lambda e:e['month'])
+    for c in notices['closed']:
+        for m in [m for m in media if m['name']==c['name']]:
+            media.remove(m)
+            checks[m['pref']][0]-=1
+            checks[m['pref']][1]-=m['copies']
 
 
 def circulation_rank(copies, prices):
@@ -241,8 +277,6 @@ def compact(media,prices,warnings):
             warnings.append(f"ランク相違 {m['name']} {m['copies']}部 ガイド {m['rank']} 部数基準 {expected}")
         if not m['rank'] and m['name'].startswith(tuple(prices['rankByCirculation'])):
             m['rank']=expected
-        if m['name'].startswith('HANAMARU'):
-            m['notes']=['2027/4月号で休刊']
         refs=[]
         for e in m.pop('issues'):
             source=e.pop('source')
@@ -352,12 +386,14 @@ def build(excel,guide_path,as_of,root=ROOT):
         unmatched=calendar(excel,media,warnings)
         if not any(m['issues'] for m in media):
             raise ValueError('カレンダーに対応行なし')
+        notices=json.loads(read(CONFIG/'notices.json'))
+        apply_notices(media,checks,notices,warnings)
         prices=json.loads(read(CONFIG/'prices_2027.json'))
         rows=compact(media,prices,warnings)
         (report/'checks.json').write_text(json.dumps(checks,ensure_ascii=False,indent=2),encoding='utf8')
         machijob=json.loads(read(CONFIG/'machijob_2027.json'))
         data=dict(media=media,rows=rows,asOf=as_of,prices=prices,machijob=machijob,
-                  vcPrices=vc_prices(media,warnings))
+                  vcPrices=vc_prices(media,warnings),closed=notices['closed'])
         (report/'unmatched.json').write_text(json.dumps(unmatched,ensure_ascii=False,indent=2),encoding='utf8')
         changes=[]
         if dest.exists():

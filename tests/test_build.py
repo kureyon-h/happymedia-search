@@ -20,7 +20,7 @@ by_name={m['name']:m for m in media}
 class BuildTests(unittest.TestCase):
     def test_checks(self):
         self.assertEqual(len(checks),36)
-        self.assertEqual(len(by_name),171)
+        self.assertEqual(len(by_name),170)
         self.assertEqual(set(checks),{m['pref'] for m in media})
         for pref,expected in checks.items():
             copies=[m['copies'] for m in media if m['pref']==pref]
@@ -57,9 +57,35 @@ class BuildTests(unittest.TestCase):
         feb=[e for e in hana if e['month']=='2027-02']
         self.assertEqual(len(feb),2)
         self.assertEqual([feb[0][k] for k in ('close','start','publish')],[feb[1][k] for k in ('close','start','publish')])
-        self.assertEqual(by_name['HANAMARUポスティング版']['notes'],['2027/4月号で休刊'])
-        self.assertTrue(all(e['status']=='suspended' for e in hana if e['month']>'2027-04'))
+        self.assertEqual(by_name['HANAMARUポスティング版']['notes'],['2027/4月号（3月26日発行）で休刊。はなまる設置版は継続'])
         self.assertEqual(data['prices'],json.loads(b.read(ROOT/'config/prices_2027.json')))
+
+    def test_notices(self):
+        # カレンダーに先の月号が載っても、ポスティング版だけ休刊・設置版は継続
+        def entry(month,label,publish=None):
+            return dict(month=month,label=label,status='scheduled',flags=[],missing={},raw=[publish],
+                        deadline=None,close=None,start=None,publish=publish,deadlineRule=None)
+        def magazine(name,labels,months):
+            return dict(pref='県',name=name,copies=100,areas=[],notes=[],region='',
+                        issues=[entry(m,l,'2027-01-01') for m in months for l in labels])
+        months=['2027-04','2027-05']
+        items=[magazine('HANAMARUポスティング版',['HANAMARUポスティング版','はなまる設置版'],months),
+               magazine('まるごと新潟！',['まるごと新潟！'],['2027-02','2027-03']+months),
+               magazine('月刊すかっと',['月刊すかっと'],months),magazine('月刊セトナミ',['月刊セトナミ'],months)]
+        checked,warnings={'県':[4,400]},[]
+        notices=json.loads(b.read(ROOT/'config/notices.json'))
+        b.apply_notices(items,checked,notices,warnings)
+        self.assertEqual([(e['month'],e['label']) for e in items[0]['issues'] if e['status']=='suspended'],[('2027-05','HANAMARUポスティング版')])
+        niigata={e['month']:e for e in items[1]['issues']}
+        self.assertEqual([k for k,e in niigata.items() if e['status']=='suspended'],['2027-02','2027-03'])
+        # カレンダーと違う日付はカレンダーを残して警告する
+        self.assertEqual(niigata['2027-05']['publish'],'2027-01-01')
+        self.assertTrue(any('まるごと新潟！ 2027-05 publish' in w for w in warnings))
+        self.assertEqual(niigata['2027-06']['close'],'2027-05-19')
+        self.assertEqual([m['name'] for m in items],['HANAMARUポスティング版','まるごと新潟！','月刊すかっと'])
+        self.assertEqual(checked['県'],[3,100+110000+64500])
+        with self.assertRaises(ValueError):
+            b.apply_notices([],{},notices,[])
 
     def test_vc_prices(self):
         warnings=[]

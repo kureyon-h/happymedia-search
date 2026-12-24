@@ -87,3 +87,36 @@ const changed=structuredClone(f.results[0]);
 changed.issues[0].close='2026-09-17';
 assert.equal(groupEditions([changed,f.results[1]]).length,2);
 console.log('Node OK: 2027年料金・6誌のランク・版切替・1誌ずつの表示');
+// VC誌のお知らせ(2026年12月)
+{
+  const q=(text,day='2026-12-24')=>search(text,data,day);
+  const niigata=q('まるごと新潟').results[0];
+  assert.equal(niigata.copies,110000);
+  assert.deepEqual(niigata.months.map(g=>g.month),['2027-04','2027-05','2027-06']);
+  const april=niigata.months[0].rows[0];
+  assert.deepEqual([april.deadline,april.close,april.start,april.publish],['2027-03-05','2027-03-17','2027-03-27','2027-03-26']);
+  for(const ward of ['中央区','東区','西区','西蒲区','南区','江南区','秋葉区'])
+    assert.ok(q('新潟市'+ward).results.some(m=>m.name==='まるごと新潟！'),ward);
+  assert.ok(!q('新潟市北区').results.some(m=>m.name==='まるごと新潟！'));
+  for(const city of ['郡山市','白河市','西郷村','泉崎村','中島村','棚倉町']){
+    const [m]=q('福島県'+city).results;
+    assert.equal(m.name,'月刊すかっと');
+    assert.deepEqual(m.partial,[city+'（設置のみ）']);
+  }
+  assert.ok(!data.media.some(m=>m.name.includes('セトナミ')));
+  assert.match(q('セトナミ').notice,/2027年1月号で休刊/);
+  assert.match(q('こみっと').notice,/月刊すかっとに統合/);
+  assert.deepEqual(q('香川県さぬき市').results,[]);
+  const {planTable,resolveMedia,mediaKey,quote}=require('../site/search');
+  const index=new Map(data.media.map(m=>[mediaKey(m),m]));
+  const pick=['新潟県|まるごと新潟！','新潟県|まるごと下越！'];
+  const list=resolveMedia(pick,index,data,'2026-12-24');
+  const plan=planTable(list,['2027-02','2027-04']);
+  assert.deepEqual(plan.rows[0].cells.slice(0,3).map(c=>c.text),['休刊','休刊','休刊']);
+  assert.equal(plan.rows[0].cells[5].text,'3/26(金)');
+  assert.ok(plan.rows[1].cells.every(c=>c.text!=='休刊'));
+  // 料金は直営の「85,000部以上」と同じ
+  const at=n=>quote(list.slice(0,1),data,{type:'ad',index:data.prices.columns.indexOf('本文1P')},n).ex;
+  assert.deepEqual([1,3,6,9,12].map(at),[523000,414000,393000,371000,317000]);
+}
+console.log('Node OK: VC誌のお知らせ(まるごと新潟！・すかっと・セトナミ)');

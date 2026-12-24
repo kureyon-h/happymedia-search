@@ -215,13 +215,13 @@ setImmediate(async()=>{
     }
   }
   console.log('Node OK: サイズ別料金・延べ'+editions+'版×16サイズ・全カード同期・検索とhot復元');
-  console.log('Node OK: まちJOB 5件・全版連動・171誌の表示とコピーの時刻除外');
-  console.log('Node OK: 簡易DOM・171誌・日付・料金表・コピー代替表示');
+  console.log('Node OK: まちJOB 5件・全版連動・170誌の表示とコピーの時刻除外');
+  console.log('Node OK: 簡易DOM・170誌・日付・料金表・コピー代替表示');
   const sources=require('../config/vc_prices.json');
   assert.deepEqual(data.vcPrices,sources.map(({id,...source})=>source));
   assert.doesNotMatch(JSON.stringify(data),/代理店|マージン|仕入/);
   const names=new Set(sources.flatMap(s=>s.media));
-  assert.equal(names.size,84);
+  assert.equal(names.size,83);
   const draw=vm.runInContext('(box,m)=>{priceViews.length=0;prices(box,[m],()=>{})}',ctx);
   const summaryFor=vm.runInContext('(m)=>summaryGroup(resolveMedia([mediaKey(m)],index,data,localDay()),data,sizes.get(priceSize),vcChoices)',ctx);
   const image=require('../site/export');
@@ -309,5 +309,5 @@ setImmediate(async()=>{
   assert.equal(out.all('dt')[0].textContent,'年1回');
   assert.equal(amounts(out)[0],'554,400円');
   assert.match(run('月刊マルータ'),/料金は担当者に確認/);
-  console.log('Node OK: VC等84誌・'+tables+'表・'+count+'行の全額、回数、版、税、注記、まとめ・保存画像');
+  console.log('Node OK: VC等83誌・'+tables+'表・'+count+'行の全額、回数、版、税、注記、まとめ・保存画像');
 });

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {match,decode,bounds,fit,limit,tap,anchor}=require('../site/map.js');
 const map=require('../site/map.json'),{media}=require('../site/data.json');
 assert.equal(map.places.length,1906);
-assert.equal(media.length,171);
+assert.equal(media.length,170);
 const arcs=map.arcs.map(a=>{
   assert.ok(a.length>=2&&a.length%2===0&&a.every(Number.isInteger));
   return decode(a);
@@ -53,7 +53,7 @@ for(const m of media)for(const a of m.areas){
   if(!a.ward&&['さいたま市','岡山市'].includes(a.city))
     assert.deepEqual(ids,map.places.flatMap((p,i)=>p.city===a.city?[i]:[]));
 }
-assert.equal(unique.size,408);
+assert.equal(unique.size,416);
 const world=bounds(map.places.map(s=>s.box));
 for(const [w,h] of [[375,600],[320,500],[1440,850],[320,250],[281,500]]){
   for(const m of media){
@@ -77,4 +77,4 @@ for(const to of [from,{x:-41,y:25}]){
 }
 assert.ok(tap({x:1,y:3},{x:7,y:3}));
 assert.ok(!tap({x:1,y:3},{x:6,y:8}));
-console.log('Node OK: 地図1906件・共有境界・外接矩形・面内ラベル・代表4地点・408地域・171誌の表示範囲・拡縮中心・倍率制限・タップ');
+console.log('Node OK: 地図1906件・共有境界・外接矩形・面内ラベル・代表4地点・416地域・170誌の表示範囲・拡縮中心・倍率制限・タップ');
