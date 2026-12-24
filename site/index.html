@@ -396,9 +396,12 @@ body.selected #page{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 #bundle .quoteTable td:first-child{text-align:left;text-wrap:balance;word-break:keep-all}
 #bundle .quoteTable .muted td:last-child{font-weight:500}
 #bundle .quoteTable .total td{background:#FFF6B8;color:#143f44;font-weight:900;height:30px}
+#bundle .quoteTable .tier{display:block;font-size:max(9px,.8em);font-weight:500;letter-spacing:-.04em;white-space:nowrap}
 #bundle .quoteTable td.pick{position:relative;background:var(--soft)}
 /* 選べる印は右下の三角。文字の幅を取らないので改行が増えない。 */
 #bundle .quoteTable td.pick::after{content:"";position:absolute;right:2px;bottom:2px;border:4px solid;border-color:transparent var(--ink) var(--ink) transparent}
+/* 区分の文字と重ならないよう、2行の時は印を右上に置く。 */
+#bundle .quoteTable td.pick:has(.tier)::after{top:2px;bottom:auto;border-color:var(--ink) var(--ink) transparent transparent}
 #bundle .quoteTable td.pick:focus-within{outline:2px solid #1F5C63;outline-offset:-2px}
 #bundle .quoteTable .pick select{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;font-size:16px;cursor:pointer}
 @container(max-width:600px){
@@ -823,6 +826,7 @@ function arrange(el){
 const layout=window.ResizeObserver&&new ResizeObserver(entries=>entries.forEach(e=>arrange(e.target)));
 document.fonts?.addEventListener?.('loadingdone',()=>document.querySelectorAll('article h3,.stats').forEach(arrange));
 const sizes=new Map(),priceViews=[],vcChoices=new Map(),ownSizes=new Map();
+const ownCounts=new Map();
 let quoteCount=1,quoteCombined=false,planMonths=null,planStart='';
 function setPriceSize(value){
   priceSize=sizes.has(value)?value:'';
@@ -1505,7 +1509,7 @@ function showSummary(){
   function renderQuote(media,size){
     total.replaceChildren();
     if(!media.length){quoteModel=null;return}
-    const result=quote(media,data,size,quoteCount,vcChoices,ownSizes,quoteCombined);
+    const result=quote(media,data,size,quoteCount,vcChoices,ownSizes,quoteCombined,ownCounts);
     quoteModel=quoteTable(result);
     const head=add(total,'div',null,'line');
     add(head,'h3','料金のまとめ');
@@ -1520,17 +1524,18 @@ function showSummary(){
     sizeSelect.setAttribute('aria-label','全誌のサイズを一括で変更');
     showSize(sizeSelect,size);
     const label=add(head,'label');
-    add(label,'span','掲載回数');
+    add(label,'span','一括回数');
     const counts=add(label,'select');
     for(let n=1;n<=12;n++)add(counts,'option',n+'回').value=String(n);
     counts.value=String(quoteCount);
-    counts.onchange=()=>{quoteCount=Number(counts.value);redo('掲載回数')};
+    // ここで変えると全誌が揃う。1誌ごとの回数は表の「回数」で変える。
+    counts.onchange=()=>{quoteCount=Number(counts.value);ownCounts.clear();redo('掲載回数')};
     counts.setAttribute('aria-label','掲載回数');
     const multi=add(head,'label'),combine=add(multi,'input');
     combine.type='checkbox';
     combine.checked=quoteCombined;
-    combine.setAttribute('aria-label','複数誌割引（誌数×掲載回数で計算）');
-    combine.onchange=()=>{quoteCombined=combine.checked;redo('複数誌割引（誌数×掲載回数で計算）')};
+    combine.setAttribute('aria-label','複数誌割引（全誌の合計回数で計算）');
+    combine.onchange=()=>{quoteCombined=combine.checked;redo('複数誌割引（全誌の合計回数で計算）')};
     add(multi,'span','複数誌割引');
     saveButton(head,total,'料金のまとめ',()=>({quote:quoteModel}));
     const table=add(total,'table',null,'quoteTable'),header=add(table,'tr');
@@ -1538,19 +1543,21 @@ function showSummary(){
     for(const row of quoteModel.rows){
       const tr=add(table,'tr',null,row.total?'total':row.muted?'muted':''),item=row.item;
       const cells=row.cells.map((text,i)=>{
-        const cell=add(tr,'td',text);
+        const [,main,tier]=item&&i===2&&text.match(/^(\d+回)（(.+)）$/)||[];
+        const cell=add(tr,'td',main||text);
+        if(tier)add(cell,'small',tier,'tier');
         if(row.spans[i]>1)cell.setAttribute('colspan',String(row.spans[i]));
         return cell;
       });
       if(!item)continue;
       // 1行に収めるため、選択欄は透明にして文字のセル全体に重ねる。
-      const choose=(cell,title,options,value,change)=>{
+      const choose=(cell,title,options,value,change,update=renderInPlace)=>{
         cell.className='pick';
         const select=add(cell,'select');
         select.setAttribute('aria-label',item.name+'の'+title);
         for(const [v,text] of options)add(select,'option',text).value=v;
         select.value=value;
-        select.onchange=()=>{change(select.value);renderInPlace(item.name+'の'+title)};
+        select.onchange=()=>{change(select.value);update(item.name+'の'+title)};
       };
       if(item.variants.length)choose(cells[0],'版',item.variants.map(v=>[v,v]),item.variant,v=>vcChoices.set(item.name,v));
       if(item.sizes.length)
@@ -1564,6 +1571,7 @@ function showSummary(){
             if(same)ownSizes.set(other.name,same.value);
           }
         });
+      if(item.label)choose(cells[2],'回数',Array.from({length:12},(_,i)=>[String(i+1),i+1+'回']),String(item.count),v=>ownCounts.set(item.name,Number(v)),redo);
     }
     for(const note of quoteModel.notes)add(total,'p',note,'small');
     function redo(focus){

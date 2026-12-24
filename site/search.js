@@ -219,11 +219,12 @@ function tierStart(tier){
   return /\d/.test(text)?Number(text.match(/\d+/)[0]):/年間/.test(text)?12:1;
 }
 // まとめた情報誌の料金を、選んだサイズと掲載回数で1誌1行にし、合計する。
-// combinedなら「誌数×掲載回数」の合計回数で、各誌の料金表の回数区分を選ぶ。
-function quote(media,data,size,count=1,choices=new Map(),own=new Map(),combined=false){
+// 回数はcountが全誌共通で、ownCountsに1誌ごとの指定があればそちらを使う。
+// combinedなら全誌の回数を足した合計回数で、各誌の料金表の回数区分を選ぶ。
+function quote(media,data,size,count=1,choices=new Map(),own=new Map(),combined=false,ownCounts=new Map()){
   const shared=size&&(size.key??size.type+':'+(size.type==='job'?data.machijob:data.prices).columns[size.index]);
   const found=media.map(m=>{
-    const item={key:mediaKey(m),name:m.name,variants:[],variant:'',sizes:[],size:''};
+    const item={key:mediaKey(m),name:m.name,count:ownCounts.get(m.name)||count,variants:[],variant:'',sizes:[],size:''};
     const vc=vcOptions(m.name,data);
     const variants=vc.length?vc:currentKind(m)==='VC'?[]:priceOptions(m,data.prices);
     if(!variants.length)return {...item,reason:'料金は担当者に確認'};
@@ -251,35 +252,41 @@ function quote(media,data,size,count=1,choices=new Map(),own=new Map(),combined=
     item.label=item.sizes.find(s=>s.value===item.size).label;
     return {...item,rate:{values,tiers,tax,serial:!!chosen.source?.notes.some(n=>n.includes('12回は連載の回数'))}};
   });
-  const units=found.filter(i=>i.rate).length,times=combined?units*count:count;
+  const units=found.filter(i=>i.rate),all=units.reduce((n,i)=>n+i.count,0);
   const items=found.map(({rate,...item})=>{
     if(!rate)return item;
-    const {values,tiers,tax,serial}=rate;
+    const {values,tiers,tax,serial}=rate,times=combined?all:item.count;
     let index=0;
     tiers.forEach((tier,i)=>{if(tierStart(tier)<=times)index=i});
     item.tier=tiers[index];
     item.single=tiers.length===1&&times>1;
-    item.serial=serial&&count<12&&tierStart(tiers[index])>=12;
+    item.serial=serial&&item.count<12&&tierStart(tiers[index])>=12;
     item.tax=tax;
     Object.assign(item,withTax(values[index],tax));
     return item.ex==null?{...item,reason:'この回数・版では設定なし'}:item;
   });
   const priced=items.filter(i=>!i.reason),sum=k=>priced.reduce((n,i)=>n+i[k],0);
-  return {items,count,combined,units,times,priced:priced.length,ex:sum('ex'),inc:sum('inc')};
+  const every=k=>priced.reduce((n,i)=>n+i[k]*i.count,0);
+  return {items,combined,units:units.length,times:all,priced:priced.length,ex:sum('ex'),inc:sum('inc'),
+    allEx:every('ex'),allInc:every('inc'),
+    // 全誌同じ回数ならその回数、違えば0
+    even:units.every(i=>i.count===units[0].count)?units[0]?.count||count:0};
 }
 function quoteTable(q){
   const yen=n=>n.toLocaleString('ja-JP');
   const rows=q.items.map(i=>{
-    const name=[i.name,i.variant].filter(Boolean).join('　'),size=i.label?.replace('／対向裏','');
-    if(!i.reason)return {item:i,cells:[name,size,i.tier,yen(i.ex),yen(i.inc)],spans:[1,1,1,1,1]};
-    return {item:i,muted:true,...(i.label?{cells:[name,size,i.reason],spans:[1,1,3]}:{cells:[name,i.reason],spans:[1,4]})};
+    const name=[i.name,i.variant].filter(Boolean).join('　'),size=i.label?.replace('／対向裏',''),count=i.count+'回';
+    if(!i.reason)return {item:i,cells:[name,size,count+(i.tier===count?'':'（'+i.tier+'）'),yen(i.ex),yen(i.inc)],spans:[1,1,1,1,1]};
+    return {item:i,muted:true,...(i.label?{cells:[name,size,count,i.reason],spans:[1,1,1,2]}:{cells:[name,i.reason],spans:[1,4]})};
   });
   rows.push({cells:['合計（'+q.priced+'誌・1回あたり）',yen(q.ex),yen(q.inc)],spans:[3,1,1],total:true});
-  rows.push({cells:['回数合計（'+q.priced+'誌×'+q.count+'回）',yen(q.ex*q.count),yen(q.inc*q.count)],spans:[3,1,1],total:true});
+  const pricedCount=q.items.reduce((n,i)=>n+(i.reason?0:i.count),0);
+  rows.push({cells:['回数合計（'+q.priced+'誌'+(q.even?'×'+q.even+'回':'・計'+pricedCount+'回')+'）',yen(q.allEx),yen(q.allInc)],spans:[3,1,1],total:true});
   const names=list=>list.map(i=>i.name).join('、');
   const skipped=q.items.filter(i=>i.reason),serial=q.items.filter(i=>!i.reason&&i.serial),taxed=q.items.filter(i=>!i.reason&&i.tax==='税込'),single=q.items.filter(i=>!i.reason&&i.single);
   return {title:'料金のまとめ（円）',headers:['情報誌','サイズ','回数','税別','税込'],rows,notes:[
-    ...(q.combined?['※複数誌割引：'+q.units+'誌×'+q.count+'回＝合計'+q.times+'回の区分で計算']:[]),
+    ...(q.combined?['※複数誌割引：'+(q.even?q.units+'誌×'+q.even+'回＝合計':q.units+'誌の回数の合計')+q.times+'回の区分で計算']:[]),
+    ...(q.items.some(i=>!i.reason&&i.tier!==i.count+'回')?['※回数に添えた「3〜5回」などは、単価に使った料金表の区分']:[]),
     ...(skipped.length?['※合計に含まない情報誌：'+names(skipped)]:[]),
     ...(taxed.length?['※'+names(taxed)+'は税込の資料のため、税別は税込から計算']:[]),
     ...(single.length?['※'+names(single)+'は回数別の料金表がないため、1回の料金で計算']:[]),

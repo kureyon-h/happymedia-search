@@ -51,7 +51,7 @@ const mediaExport=(()=>{
     }
     if(quote){
       rows.push({type:'heading',runs:[{...part('料金のまとめ（円）',38,true),x:0,y:52}],height:86,rule:2});
-      const widths=[.36,.18,.14,.16,.16];
+      const widths=[.34,.16,.2,.15,.15];
       const line=(type,cells,spans,height,bg)=>{
         let at=0,left=0;
         const edges=[],runs=cells.map((text,i)=>{

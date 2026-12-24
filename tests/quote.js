@@ -36,6 +36,24 @@ for(const [m,n] of [[direct.slice(0,1),12],[direct,1],[direct.slice(0,3),4]]){
 }
 assert.deepEqual(sum(deal(two,1)),[2,1023000,1125300]);
 assert.equal(deal(direct.slice(0,3),1).ex,s.quote(direct.slice(0,3),data,full,3).ex);
+// 1誌ごとの回数: 割引なしは各誌の回数、割引ありは合計(1+3+8=12回)の区分
+{
+  const trio=direct.slice(0,3),each=new Map(trio.map((m,i)=>[m.name,[1,3,8][i]]));
+  const at=(m,n)=>s.quote([m],data,full,n).ex;
+  const plain=s.quote(trio,data,full,1,new Map(),new Map(),false,each);
+  assert.deepEqual(plain.items.map(i=>i.ex),trio.map((m,i)=>at(m,[1,3,8][i])));
+  assert.equal(plain.allEx,trio.reduce((n,m,i)=>n+at(m,[1,3,8][i])*[1,3,8][i],0));
+  const set=s.quote(trio,data,full,1,new Map(),new Map(),true,each);
+  assert.equal(set.times,12);
+  assert.deepEqual(set.items.map(i=>i.ex),trio.map(last));
+  assert.equal(set.allEx,trio.reduce((n,m,i)=>n+last(m)*[1,3,8][i],0));
+  assert.equal(set.allInc,set.items.reduce((n,i)=>n+i.inc*i.count,0));
+  const t=s.quoteTable(set);
+  assert.deepEqual(t.rows.slice(0,3).map(r=>r.cells[2]),['1回（12回以上）','3回（12回以上）','8回（12回以上）']);
+  assert.ok(t.rows.at(-1).cells[0]==='回数合計（3誌・計12回）'&&t.notes[0].includes('合計12回'));
+  // 指定のない情報誌は共通の回数のまま
+  assert.deepEqual(s.quote(trio,data,full,2,new Map(),new Map(),false,new Map([[trio[1].name,5]])).items.map(i=>i.count),[2,5,2]);
+}
 // 料金のない情報誌は誌数に数えない。直営とVC誌を合わせて数える
 const mixed=deal(eight,2);
 assert.deepEqual([mixed.units,mixed.times],[6,12]);
@@ -75,7 +93,7 @@ const ctx=vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../site/export.js'),'utf8')+';this.x=mediaExport',ctx);
 const model=s.quoteTable(s.quote(all.slice(0,50),data,full,6)),rows=ctx.x.rowsFor({quote:model});
 const twelve=ctx.x.rowsFor({quote:s.quoteTable(deal(direct,1))});
-assert.ok(ctx.x.paginate([twelve])[0].height<=1100);
+assert.ok(ctx.x.paginate([twelve])[0].height<=1160);
 const text=Array.from(rows).flatMap(r=>Array.from(r.runs,p=>p.text));
 assert.equal(text[0],'料金のまとめ（円）');
 for(const cell of model.rows.flatMap(r=>r.cells))assert.ok(text.includes(cell),cell);

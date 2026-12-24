@@ -184,6 +184,19 @@ async function main(){
   const own=quoteBox.all('select').find(e=>e['aria-label']==='ちいき新聞船橋東版のサイズ');
   own.value=own.children.find(o=>o.textContent==='全面').value;own.onchange();
   assert.match(quoteBox.innerText,/合計（4誌/);
+  // 1誌だけ回数を変えられ、一括の回数を選ぶと揃う。
+  const times=()=>named('くれよん一宮・稲沢版の回数');
+  assert.equal(times().value,named('掲載回数').value);
+  times().value='3';times().onchange();
+  assert.equal(times().value,'3');
+  assert.match(quoteBox.innerText,/くれよん一宮・稲沢版 本文1P.*? 3回 3〜5回 [^,]* 506,000 556,600/);
+  assert.match(quoteBox.innerText,/回数合計（4誌・計21回）/);
+  combine().checked=true;combine().onchange();
+  assert.match(quoteBox.innerText,/くれよん一宮・稲沢版 本文1P.*? 3回 12回以上 [^,]* 388,000 426,800/);
+  assert.match(quoteBox.innerText,/4誌の回数の合計21回の区分/);
+  combine().checked=false;combine().onchange();
+  named('掲載回数').value='6';named('掲載回数').onchange();
+  assert.equal(times().value,'6');
   // スケジュールのまとめは月号を選べ、最後の1つは外せない。
   const planBox=child(ui.bundle,'plan'),boxesOf=()=>planBox.all('input');
   assert.deepEqual(boxesOf().map(b=>b.checked),[true,true,true]);
