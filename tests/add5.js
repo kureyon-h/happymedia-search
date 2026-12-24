@@ -382,6 +382,17 @@ async function main(){
     assert.ok(!go.disabled);
   }
   assert.deepEqual(saved2,['料金のまとめ_2026-12-23.png','スケジュールのまとめ_2026-12-23.png']);
+  // ×は入力だけを消し、検索結果とまとめの選択は残す。
+  ui=await boot({checkedMedia:JSON.stringify(keys.slice(0,3))});
+  ui.search('千葉県船橋市');
+  ui.clear.onclick();
+  assert.equal(ui.q.value,'');
+  assert.ok(ui.q.focused);
+  assert.equal(ui.results.all('article').length,8);
+  assert.equal(ui.run('checked.length'),3);
+  // まとめの表は、文字色が切り替わるダークモードで背景だけ明るく固定しない。
+  for(const [rule] of read('index.html').matchAll(/\.(?:plan|quote)Table[^{}]*\{[^}]*background:#[^}]*\}/g))
+    assert.match(rule,/[;{]color:#/,rule);
   let auto=0;
   ui=await boot({checkedMedia:JSON.stringify(keys.slice(0,50))},{save:async()=>{auto++}});
   button(ui.bar,'まとめを見る').onclick();
